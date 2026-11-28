@@ -290,7 +290,10 @@ async function submitVoiceQuery() {
 }
 
 function speakCurrentAnswer() {
-  if (!currentSpeechAnswer || !('speechSynthesis' in window)) return;
+  if (!currentSpeechAnswer) return;
+  // Hindi voice from the server (app.js). The browser voice below is only the backup.
+  if (window.SaarthiSpeak) { window.SaarthiSpeak(currentSpeechAnswer); return; }
+  if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(currentSpeechAnswer);
   utterance.lang = 'hi-IN';

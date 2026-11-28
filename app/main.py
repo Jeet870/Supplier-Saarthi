@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import pages, voice, records
+from app.routers import pages, voice, records, tts
 
 app = FastAPI(title="Supplier Saarthi")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -11,6 +11,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(pages.router)
 app.include_router(voice.router)
 app.include_router(records.router)
+app.include_router(tts.router)
 
 
 @app.exception_handler(RequestValidationError)

@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from app.config import settings
 from app.matching import load_lists
 from app.voice.extract import DELIVERY, PROMISE, classify_kinds, extract_record
-from app.voice.readback import build_readback
+from app.voice.readback import build_readback, build_readback_hi
 
 router = APIRouter()
 
@@ -127,6 +127,7 @@ def _item(kind: str, record_type: str, result, text: str) -> dict:
             "kind": kind,
             "record": _empty_record(record_type, text),
             "readback_text": None,
+            "readback_spoken": None,
             "clarification": result.clarification_question,
             "clarification_reason": result.clarification_reason,
         }
@@ -137,6 +138,8 @@ def _item(kind: str, record_type: str, result, text: str) -> dict:
         "record": record,
         # Never read back a record that still has an open question.
         "readback_text": None if asking else (build_readback(record) or None),
+        # Same sentence in Devanagari, for the Hindi voice. The screen keeps showing readback_text.
+        "readback_spoken": None if asking else (build_readback_hi(record) or None),
         "clarification": result.clarification_question,
         "clarification_reason": result.clarification_reason,
     }
@@ -163,6 +166,7 @@ def extract(body: ExtractRequest):
             "kind": "unclear",
             "record": _empty_record(None, text),
             "readback_text": None,
+            "readback_spoken": None,
             "clarification": "Samajh nahi aaya. Delivery ki dikkat hai ya supplier ka wada? Dobara bolo.",
             "clarification_reason": "NOTHING_SPECIFIED",
         }
@@ -245,9 +249,9 @@ def answer_query(body: QueryRequest):
     answer_text = ""
     if not records:
         if matched_supplier_name:
-            answer_text = f"{matched_supplier_name} ka abhi koi pending maal ya wada nahi hai."
+            answer_text = f"{matched_supplier_name} का अभी कोई पेंडिंग माल या वादा नहीं है।"
         else:
-            answer_text = "Abhi koi bhi pending maal ya wada nahi hai. Sab hisaab clear hai."
+            answer_text = "अभी कोई भी पेंडिंग माल या वादा नहीं है। सब हिसाब साफ़ है।"
     else:
         records_summary = []
         for r in records[:5]:
@@ -260,7 +264,7 @@ def answer_query(body: QueryRequest):
         prompt_user = f"Shopkeeper asked: \"{text}\"\nMatching open records:\n" + "\n".join(f"- {s}" for s in records_summary)
         prompt_sys = (
             "You are Supplier Saarthi voice assistant for Indian kirana shopkeepers. "
-            "Answer the question in ONE concise, natural Hindi/Hinglish sentence. "
+            "Answer the question in ONE concise, natural Hindi sentence written in Devanagari script (keep supplier and brand names as given). "
             "Be direct, polite, state what is pending clearly (naming product/supplier and count). "
             "Do not output markdown, formatting, or quotes."
         )
@@ -281,14 +285,14 @@ def answer_query(body: QueryRequest):
                 answer_text = raw_content
             else:
                 if matched_supplier_name:
-                    answer_text = f"{matched_supplier_name} ke {len(records)} items pending hain."
+                    answer_text = f"{matched_supplier_name} के {len(records)} आइटम पेंडिंग हैं।"
                 else:
-                    answer_text = f"Total {len(records)} pending items hain."
+                    answer_text = f"कुल {len(records)} आइटम पेंडिंग हैं।"
         except Exception:
             if matched_supplier_name:
-                answer_text = f"{matched_supplier_name} ke {len(records)} items pending hain."
+                answer_text = f"{matched_supplier_name} के {len(records)} आइटम पेंडिंग हैं।"
             else:
-                answer_text = f"Total {len(records)} pending items hain."
+                answer_text = f"कुल {len(records)} आइटम पेंडिंग हैं।"
 
     return {
         "answer_text": answer_text,

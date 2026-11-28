@@ -20,6 +20,8 @@
     currentKind: 'delivery', // 'delivery' or 'promise'
     currentRecord: null,
     readbackText: '',
+    spokenText: '', // Devanagari twin of the read-back, for the Hindi voice
+    flowMode: false, // true while the owner is using Wispr Flow hands-free
     selectedMimeType: 'audio/webm',
     attachedPhotos: [], // Array of uploaded image URLs
     pendingUploads: 0,  // Active photo upload counter
@@ -29,12 +31,15 @@
   // Keys for persistent storage (maintains backward compatibility with Day 1/2 keys)
   const STORAGE_KEY_CURRENT = 'saarthi_current_record';
   const STORAGE_KEY_READBACK = 'saarthi_readback_text';
+  const STORAGE_KEY_SPOKEN = 'saarthi_spoken_text';
   const STORAGE_KEY_OFFLINE = 'saarthi_offline_drafts';
 
-  function saveCurrentDraft(record, readback) {
+  function saveCurrentDraft(record, readback, spoken) {
     State.currentRecord = record;
     State.readbackText = readback || '';
+    State.spokenText = spoken || '';
     try {
+      sessionStorage.setItem(STORAGE_KEY_SPOKEN, State.spokenText);
       sessionStorage.setItem(STORAGE_KEY_CURRENT, JSON.stringify(record));
       sessionStorage.setItem(STORAGE_KEY_READBACK, State.readbackText);
     } catch (e) {
@@ -49,6 +54,7 @@
       if (rec) {
         State.currentRecord = JSON.parse(rec);
         State.readbackText = readback || '';
+        State.spokenText = sessionStorage.getItem(STORAGE_KEY_SPOKEN) || '';
         if (State.currentRecord.photos && Array.isArray(State.currentRecord.photos)) {
           State.attachedPhotos = [...State.currentRecord.photos];
         }
@@ -63,11 +69,13 @@
   function clearCurrentDraft() {
     State.currentRecord = null;
     State.readbackText = '';
+    State.spokenText = '';
     State.attachedPhotos = [];
     State.additionalRecords = [];
     try {
       sessionStorage.removeItem(STORAGE_KEY_CURRENT);
       sessionStorage.removeItem(STORAGE_KEY_READBACK);
+      sessionStorage.removeItem(STORAGE_KEY_SPOKEN);
       sessionStorage.removeItem('munshi_current_record');
       sessionStorage.removeItem('munshi_readback_text');
     } catch (e) {}
@@ -300,25 +308,326 @@
   // ==========================================
   // 4. TTS READ-BACK (Spoken audio)
   // ==========================================
-  function speakSentence(text) {
-    if (!window.speechSynthesis || !text || typeof text !== 'string') return;
-    const cleanText = text.trim();
-    if (!cleanText) return;
+  let currentAudio = null;
+  let speakId = 0; // every new speak call cancels the one before it
+
+  function stopSpeaking() {
+    speakId++;
+    if (currentAudio) {
+      try { currentAudio.pause(); } catch (e) {}
+      currentAudio = null;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
+  // Backup voice: the browser's own. Only used when the server voice fails (offline, rate limit...).
+  function speakWithBrowserVoice(text) {
+    return new Promise((resolve) => {
+      if (!window.speechSynthesis) return resolve();
+      try {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'hi-IN';
+        utterance.rate = 0.95;
+        const hiVoice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('hi'));
+        if (hiVoice) utterance.voice = hiVoice;
+        utterance.onend = resolve;
+        utterance.onerror = resolve;
+        window.speechSynthesis.speak(utterance);
+        setTimeout(resolve, 25000); // never hang the screen
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  // Speaks the text in Hindi. Returns a Promise<boolean>: true when it was spoken to the end,
+  // false when something else started speaking meanwhile (so callers do not carry on).
+  async function speakSentence(text) {
+    if (!text || typeof text !== 'string') return false;
+    const clean = text.trim();
+    if (!clean) return false;
+
+    stopSpeaking();
+    const myId = speakId;
 
     try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.rate = 0.95;
-      utterance.pitch = 1.0;
-
-      // Select Hindi or Indian English voice if present
-      const voices = window.speechSynthesis.getVoices();
-      const hiVoice = voices.find((v) => v.lang.includes('hi') || v.lang.includes('IN'));
-      if (hiVoice) utterance.voice = hiVoice;
-
-      window.speechSynthesis.speak(utterance);
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean }),
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const url = URL.createObjectURL(await response.blob());
+      if (myId !== speakId) { URL.revokeObjectURL(url); return false; }
+      const audio = new Audio(url);
+      currentAudio = audio;
+      await audio.play();
+      await new Promise((resolve) => {
+        audio.onended = resolve;
+        audio.onerror = resolve;
+        audio.onpause = resolve;
+      });
+      URL.revokeObjectURL(url);
+      return myId === speakId;
     } catch (e) {
-      console.warn('Speech synthesis unavailable:', e);
+      console.warn('Hindi voice from the server failed, using the browser voice:', e);
+    }
+
+    if (myId !== speakId) return false;
+    await speakWithBrowserVoice(clean);
+    return myId === speakId;
+  }
+
+  // ==========================================
+  // 4b. WISPR FLOW HANDS-FREE LISTENING
+  // Flow types what the owner says into whichever text box has focus. A small helper on the
+  // laptop (scripts/flow_helper.py) presses Flow's hands-free key for us, so this page can START
+  // and STOP Flow by itself. It stops when the owner goes quiet.
+  // If the helper is not running, the mic button works exactly as before (Groq Whisper).
+  // ==========================================
+  const FLOW_HELPER = 'http://localhost:8765';
+  const FLOW_SILENCE_MS = 1800;     // quiet time after the last word, then we stop Flow
+  const FLOW_NO_SPEECH_MS = 9000;   // nobody spoke at all, give up
+  const FLOW_MAX_MS = 45000;        // safety limit for one dictation
+  const FLOW_PASTE_WAIT_MS = 9000;  // how long we wait for Flow to type the text after stopping
+
+  const FlowVoice = {
+    busy: false,
+    cancelled: false,
+    _ok: null,
+    _checkedAt: 0,
+
+    async isAvailable() {
+      if (this._ok !== null && Date.now() - this._checkedAt < 15000) return this._ok;
+      try {
+        const r = await fetch(FLOW_HELPER + '/ping', { signal: AbortSignal.timeout(800) });
+        this._ok = r.ok;
+      } catch (e) {
+        this._ok = false;
+      }
+      this._checkedAt = Date.now();
+      return this._ok;
+    },
+
+    cancel() {
+      if (this.busy) this.cancelled = true;
+    },
+
+    async _post(path) {
+      try { await fetch(FLOW_HELPER + path, { method: 'POST' }); } catch (e) {}
+    },
+
+    // Starts Flow, waits for the owner to speak and then go quiet, stops Flow, and returns the text
+    // that Flow typed into inputEl ('' if nothing was heard).
+    async listen(inputEl, opts = {}) {
+      const silenceMs = opts.silenceMs || FLOW_SILENCE_MS;
+      const noSpeechMs = opts.noSpeechMs || FLOW_NO_SPEECH_MS;
+      this.busy = true;
+      this.cancelled = false;
+
+      inputEl.value = '';
+      inputEl.focus();
+      // Flow types into the focused box, so keep focus here while we listen.
+      const keepFocus = () => { if (!this.cancelled) setTimeout(() => inputEl.focus(), 0); };
+      inputEl.addEventListener('blur', keepFocus);
+
+      let stream = null;
+      let audioCtx = null;
+      let flowStarted = false;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        audioCtx.createMediaStreamSource(stream).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const level = () => {
+          analyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          for (const v of samples) sum += v * v;
+          return Math.sqrt(sum / samples.length);
+        };
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+        // 1) Listen to the room for 0.8 s, so shop noise is not mistaken for speech.
+        let total = 0;
+        let count = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < 800; count++) {
+          total += level();
+          await sleep(50);
+        }
+        const threshold = Math.max(0.02, (total / Math.max(count, 1)) * 3);
+
+        // 2) Start Flow, then wait for speech, then for quiet.
+        await this._post('/start');
+        flowStarted = true;
+        if (opts.onListening) opts.onListening();
+        const startedAt = performance.now();
+        let heard = false;
+        let lastVoice = startedAt;
+        while (!this.cancelled) {
+          await sleep(50);
+          const now = performance.now();
+          if (level() > threshold) { heard = true; lastVoice = now; }
+          if (heard && now - lastVoice > silenceMs) break;
+          if (!heard && now - startedAt > noSpeechMs) break;
+          if (now - startedAt > FLOW_MAX_MS) break;
+        }
+
+        // 3) Stop Flow. It now types the text into the box.
+        await this._post('/stop');
+        flowStarted = false;
+        if (this.cancelled || !heard) return '';
+        if (opts.onProcessing) opts.onProcessing();
+
+        // 4) Wait for the text to arrive and settle.
+        return await new Promise((resolve) => {
+          let quietTimer = null;
+          let giveUp = null;
+          const finish = () => {
+            clearTimeout(quietTimer);
+            clearTimeout(giveUp);
+            inputEl.removeEventListener('input', onInput);
+            resolve(inputEl.value.trim());
+          };
+          const onInput = () => {
+            clearTimeout(quietTimer);
+            quietTimer = setTimeout(finish, 400);
+          };
+          giveUp = setTimeout(finish, FLOW_PASTE_WAIT_MS);
+          inputEl.addEventListener('input', onInput);
+          if (inputEl.value.trim()) onInput();
+        });
+      } catch (err) {
+        console.warn('Flow listening failed:', err);
+        return '';
+      } finally {
+        inputEl.removeEventListener('blur', keepFocus);
+        if (flowStarted) await this._post('/stop');
+        if (stream) stream.getTracks().forEach((tr) => tr.stop());
+        if (audioCtx) { try { audioCtx.close(); } catch (e) {} }
+        this.busy = false;
+      }
+    },
+  };
+
+  // Flow often adds "ho gaya" at the end when the owner signs off. Remove it before we use the text.
+  function cleanDictation(text) {
+    return (text || '').replace(/\s*(ho gaya|हो गया)[\s.!।]*$/i, '').trim();
+  }
+
+  // "haan" / "nahi" in Roman or Devanagari, with Flow's capital letters and full stops ignored.
+  function parseYesNo(raw) {
+    const t = (raw || '').toLowerCase().replace(/[^\p{L}\p{M}\s]/gu, '').replace(/\s+/g, ' ').trim();
+    if (!t) return 'unclear';
+    const yes = ['haan', 'han', 'ha', 'haa', 'yes', 'yeah', 'ji haan', 'theek hai', 'thik hai', 'sahi hai', 'sahi', 'ok', 'okay', 'हाँ', 'हां', 'हा', 'जी हाँ', 'जी हां', 'ठीक है', 'सही है', 'सही'];
+    const no = ['nahi', 'nahin', 'nahi hai', 'no', 'nope', 'na', 'galat', 'galat hai', 'नहीं', 'नही', 'ना', 'गलत', 'गलत है'];
+    const matches = (list) => list.some((w) => t === w || t.startsWith(w + ' '));
+    if (matches(yes)) return 'yes';
+    if (matches(no)) return 'no';
+    return 'unclear';
+  }
+
+  // Delivery Check / Promise Note: tap once, speak, stop talking. No more taps.
+  async function flowCapture({ kind, micBtn, micStatus, transcriptBox, textFallback, container }) {
+    State.flowMode = true;
+    const idleText = micStatus ? micStatus.innerText : '';
+    micBtn.classList.add('recording');
+    if (micStatus) micStatus.innerText = '⏳ Flow shuru ho raha hai...';
+
+    const heard = await FlowVoice.listen(textFallback, {
+      onListening() {
+        if (micStatus) micStatus.innerText = '🔴 Sun raha hoon... boliye, ruk jaane par apne aap ruk jayega';
+        if (transcriptBox)
+          transcriptBox.innerHTML = '<span style="color:var(--danger); font-weight:600;">Listening... (Boliye)</span>';
+      },
+      onProcessing() {
+        if (micStatus) micStatus.innerText = '⏳ Flow text likh raha hai...';
+      },
+    });
+    micBtn.classList.remove('recording');
+
+    const text = cleanDictation(heard);
+    if (!text) {
+      if (micStatus) micStatus.innerText = idleText || 'Tap karein aur bolna shuru karein';
+      if (transcriptBox && !FlowVoice.cancelled)
+        transcriptBox.innerHTML = '<span style="color:var(--danger); font-weight:600;">Kuch sunai nahi diya. Dobara tap karein.</span>';
+      return;
+    }
+
+    textFallback.value = text;
+    if (transcriptBox) transcriptBox.innerText = `"${text}"`;
+    if (micStatus) micStatus.innerText = '⏳ Samajh raha hoon...';
+    try {
+      const extracted = await apiExtract(text, kind);
+      if (micStatus) micStatus.innerText = '✅ Samajh gaya! Neeche confirm karein.';
+      renderConfirmationCard(container, extracted);
+      container.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      if (micStatus) micStatus.innerText = idleText || 'Tap karein aur bolna shuru karein';
+      if (transcriptBox)
+        transcriptBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+
+  // One tap on the mic runs Flow when the helper is there. Otherwise the old Whisper mic runs.
+  function enableFlowOnMic(micBtn, args) {
+    const whisperHandler = micBtn.onclick;
+    micBtn.onclick = async function (ev) {
+      if (FlowVoice.busy) {            // tapping again while listening cancels
+        FlowVoice.cancel();
+        return;
+      }
+      if (!State.isRecording && (await FlowVoice.isAvailable())) {
+        flowCapture(args);
+        return;
+      }
+      State.flowMode = false;
+      whisperHandler.call(this, ev);
+    };
+  }
+
+  // After the read-back, listen for "haan" / "nahi" so the owner never touches the screen.
+  async function voiceConfirm(container, tries = 0) {
+    if (!State.flowMode || !(await FlowVoice.isAvailable())) return;
+    const card = container.querySelector('#editable-record-card-0');
+    const haanBtn = container.querySelector('#btn-confirm-haan-0');
+    const group = card ? card.querySelector('.confirm-btn-group') : null;
+    if (!card || !haanBtn || !group || haanBtn.disabled) return;
+
+    let box = container.querySelector('#voice-confirm-input');
+    let status = container.querySelector('#voice-confirm-status');
+    if (!box) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-top:14px;padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;';
+      wrap.innerHTML =
+        '<div id="voice-confirm-status" style="font-size:13px;font-weight:700;color:#166534;"></div>' +
+        '<input type="text" id="voice-confirm-input" class="form-input" style="margin-top:6px;" placeholder="Flow yahan likhega...">';
+      group.insertAdjacentElement('beforebegin', wrap);
+      box = wrap.querySelector('#voice-confirm-input');
+      status = wrap.querySelector('#voice-confirm-status');
+    }
+
+    status.textContent = '🔴 Sun raha hoon... boliye "haan" ya "nahi"';
+    const heard = await FlowVoice.listen(box, {
+      silenceMs: 1200,
+      onProcessing() { status.textContent = '⏳ Flow text likh raha hai...'; },
+    });
+    if (FlowVoice.cancelled || !document.body.contains(box)) return; // the owner took over, or it was saved
+
+    const answer = parseYesNo(cleanDictation(heard));
+    if (answer === 'yes') {
+      status.textContent = '✅ Haan suna. Save kar raha hoon...';
+      haanBtn.click();
+    } else if (answer === 'no') {
+      status.textContent = 'Theek hai. Neeche se sudhaar karein.';
+      await speakSentence('ठीक है, नीचे से सुधार कर लीजिए।');
+      handleRecordEdit(container, 0);
+    } else if (tries < 2) {
+      status.textContent = 'Samajh nahi aaya, dobara boliye.';
+      if (await speakSentence('समझ नहीं आया। हाँ या नहीं बोलिए।')) voiceConfirm(container, tries + 1);
+    } else {
+      status.textContent = 'Neeche ke button se confirm karein.';
     }
   }
 
@@ -454,11 +763,12 @@
     if (!container) return;
     const record = data.record || data;
     const readback = data.readback_text || State.readbackText || '';
+    const spoken = data.readback_spoken || State.spokenText || readback;
     const clarification = data.clarification || null;
     const additional = data.additional || [];
 
     State.additionalRecords = additional;
-    saveCurrentDraft(record, readback);
+    saveCurrentDraft(record, readback, data.readback_spoken || '');
 
     let html = '';
 
@@ -530,8 +840,10 @@
     // Hook events
     const btnReplay = container.querySelector('#btn-replay-tts');
     if (btnReplay && readback) {
-      btnReplay.onclick = () => speakSentence(readback);
-      speakSentence(readback);
+      btnReplay.onclick = () => speakSentence(spoken);
+      speakSentence(spoken).then((finished) => {
+        if (finished && State.flowMode && additional.length === 0 && !clarification) voiceConfirm(container);
+      });
     }
 
     // Bind primary Haan / Galat
@@ -784,6 +1096,8 @@
 
   // Save handler for an individual record (primary or additional)
   async function handleRecordSave(container, cardIdx, originalRecord) {
+    FlowVoice.cancel();
+    stopSpeaking();
     const card = container.querySelector(`#editable-record-card-${cardIdx}`);
     if (!card) return;
 
@@ -1005,8 +1319,11 @@
       }
     };
 
+    enableFlowOnMic(micBtn, { kind: 'delivery', micBtn, micStatus, transcriptBox, textFallback, container: confirmationContainer });
+
     if (btnExtractText && textFallback) {
       btnExtractText.onclick = async function () {
+        State.flowMode = false;
         const text = textFallback.value.trim();
         if (!text) {
           alert('Kripya text box mein kuch likhein.');
@@ -1085,8 +1402,11 @@
       }
     };
 
+    enableFlowOnMic(micBtn, { kind: 'promise', micBtn, micStatus, transcriptBox, textFallback, container: confirmationContainer });
+
     if (btnExtractText && textFallback) {
       btnExtractText.onclick = async function () {
+        State.flowMode = false;
         const text = textFallback.value.trim();
         if (!text) return;
         btnExtractText.disabled = true;
@@ -1112,6 +1432,7 @@
       renderConfirmationCard(container, {
         record: existing,
         readback_text: State.readbackText,
+        readback_spoken: State.spokenText,
       });
     } else {
       fetch('/static/mock/extract-delivery.json')
@@ -1220,6 +1541,8 @@
       modal.classList.remove('active');
     }
   };
+
+  window.SaarthiSpeak = speakSentence; // used by pending.html for spoken answers
 
   // Auto-init on DOMContentLoaded
   document.addEventListener('DOMContentLoaded', function () {
