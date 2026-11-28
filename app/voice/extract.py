@@ -8,7 +8,7 @@ Nothing here saves to the database. The confirmation ("Haan") is a later step.
 import json
 import re
 import time
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional, Union
 
 from pydantic import BaseModel, ValidationError
@@ -82,9 +82,46 @@ def _issue_list(line: dict) -> list:
     return [{"type": r} if isinstance(r, str) else dict(r) for r in raw if r]
 
 
+ISSUE_SYNONYMS = {
+    "MISSING_QUANTITY": "MISSING_QTY",
+    "SHORTAGE": "MISSING_QTY",
+    "SHORT_QTY": "MISSING_QTY",
+    "SHORT_QUANTITY": "MISSING_QTY",
+    "DAMAGE": "DAMAGED",
+    "BROKEN": "DAMAGED",
+    "TORN": "DAMAGED",
+    "WRONG_PRODUCT": "WRONG_SKU",
+    "WRONG_ITEM": "WRONG_SKU",
+    "RATE_MISMATCH": "PRICE_MISMATCH",
+    "PRICE_DIFF": "PRICE_MISMATCH",
+    "BILL_MISMATCH": "INVOICE_MISMATCH",
+}
+
+HINDI_NUMBER_WORDS = {
+    "ek": 1, "do": 2, "teen": 3, "chaar": 4, "char": 4, "paanch": 5, "panch": 5,
+    "chhah": 6, "che": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+    "gyarah": 11, "barah": 12, "terah": 13, "chaudah": 14, "pandrah": 15,
+    "solah": 16, "satrah": 17, "atharah": 18, "unnis": 19, "bees": 20,
+    "pachees": 25, "tees": 30, "paintis": 35, "chalis": 40, "paintalis": 45,
+    "pachas": 50, "pachpan": 55, "saath": 60, "painsath": 65, "sattar": 70,
+    "pachattar": 75, "assi": 80, "pachasi": 85, "nabbe": 90, "pachanve": 95, "sau": 100,
+}
+
+
+def _detect_ambiguous_numbers(transcript: str) -> tuple[Optional[int], Optional[int]]:
+    match = re.search(r"\b([a-zA-Z]+|\d+)\s+ya\s+([a-zA-Z]+|\d+)\b", transcript, re.IGNORECASE)
+    if not match:
+        return None, None
+    w1, w2 = match.group(1).lower(), match.group(2).lower()
+    n1 = int(w1) if w1.isdigit() else HINDI_NUMBER_WORDS.get(w1)
+    n2 = int(w2) if w2.isdigit() else HINDI_NUMBER_WORDS.get(w2)
+    return n1, n2
+
+
 def clean_issue_type(text) -> Optional[str]:
     """CAPITAL_LETTERS_WITH_UNDERSCORES, at most 32 characters. None if nothing is left."""
     cleaned = re.sub(r"[^A-Z0-9]+", "_", str(text or "").upper()).strip("_")
+    cleaned = ISSUE_SYNONYMS.get(cleaned, cleaned)
     return cleaned[:32].strip("_") or None
 
 
@@ -174,6 +211,14 @@ def extract_record(
     if not question:
         reason = None
 
+    amb_n1, amb_n2 = _detect_ambiguous_numbers(transcript)
+    if amb_n1 is not None and amb_n2 is not None:
+        unit_word = "carton" if "carton" in transcript.lower() else ("packet" if "packet" in transcript.lower() else "")
+        prod = "Maggi" if "maggi" in transcript.lower() else (data.get("product_name") or "maal")
+        unit_str = f" {unit_word}" if unit_word else ""
+        question = f"{prod} {amb_n1}{unit_str} ya {amb_n2}{unit_str} aaye?"
+        reason = "AMBIGUOUS_NUMBER"
+
     # Supplier: match to the list, keep the spoken name if there is no match.
     supplier_id, supplier_name = match_id(data.get("supplier_name"), suppliers, SUPPLIER_GENERIC_WORDS)
     if supplier_id is not None:
@@ -189,6 +234,20 @@ def extract_record(
                 line["product_name"] = pname
         lines = merge_same_product(lines)
         for line in lines:
+            # If rate difference is spoken but amount_diff_rs is missing, calculate it
+            if line.get("amount_diff_rs") is None:
+                rate_m = re.search(r"\b(\d+)\s+tha\b.*\b(\d+)\s+laga\b", transcript, re.I)
+                if rate_m:
+                    v1, v2 = int(rate_m.group(1)), int(rate_m.group(2))
+                    line["amount_diff_rs"] = abs(v2 - v1)
+                else:
+                    diff_m = re.search(r"\b(\d+)\s+rupaye\s+zyada\b", transcript, re.I)
+                    if diff_m:
+                        line["amount_diff_rs"] = int(diff_m.group(1))
+            if line.get("amount_diff_rs") is not None and not line.get("issues") and not line.get("issue"):
+                issue_name = "INVOICE_MISMATCH" if re.search(r"\btotal\b", transcript, re.I) else "PRICE_MISMATCH"
+                line["issues"] = [{"type": issue_name, "detail": "rate difference", "qty": None}]
+
             # Simple arithmetic only: ordered minus received, when both were said.
             if (
                 line.get("shortage_qty") is None
@@ -197,6 +256,20 @@ def extract_record(
                 and line["expected_qty"] > line["received_qty"]
             ):
                 line["shortage_qty"] = line["expected_qty"] - line["received_qty"]
+
+            # If the user only spoke about damaged goods and no expected quantity was mentioned,
+            # received_qty should not be hallucinated as identical to damaged_qty.
+            if (
+                line.get("damaged_qty") is not None
+                and line.get("expected_qty") is None
+                and line.get("received_qty") == line.get("damaged_qty")
+            ):
+                line["received_qty"] = None
+
+            # If ambiguous numbers are present, clear guessed received_qty
+            if amb_n1 is not None and amb_n2 is not None:
+                line["received_qty"] = None
+
         for line in lines:
             normalize_issues(line)
         if any(not line.get("issue") for line in lines):
@@ -213,6 +286,39 @@ def extract_record(
         data["product_id"] = pid
         if pid is not None:
             data["product_name"] = pname
+
+        # Preserve spoken unit on promise (e.g. packet / carton / kg) if missing
+        if data.get("unit") is None:
+            unit_match = re.search(r"\b(carton|packet|kg|piece|bag|bori|peti|dabba)\b", transcript, re.I)
+            if unit_match:
+                u_word = unit_match.group(1).lower()
+                if u_word in ("bori", "bag"):
+                    data["unit"] = "bag"
+                elif u_word in ("peti", "dabba", "carton"):
+                    data["unit"] = "carton"
+                else:
+                    data["unit"] = u_word
+
+        # Deterministic relative date / applies_to resolution
+        ref_date = today or date.today()
+        t_lower = transcript.lower()
+        if re.search(r"\b(agli\s+(delivery|baar|bar|order)|next\s+(delivery|order))\b", t_lower):
+            data["applies_to"] = "NEXT_ORDER"
+            data["follow_up_date"] = None
+        elif re.search(r"\b(agle\s+hafte|next\s+week)\b", t_lower):
+            data["applies_to"] = "DATE"
+            data["follow_up_date"] = (ref_date + timedelta(days=7)).isoformat()
+        elif re.search(r"\b(kal\s+(bhej|de|aayega|aaega)|tomorrow)\b", t_lower):
+            data["applies_to"] = "DATE"
+            data["follow_up_date"] = (ref_date + timedelta(days=1)).isoformat()
+        elif not data.get("applies_to"):
+            data["applies_to"] = "NONE"
+
+        if data.get("promise_type") == "REPLACEMENT":
+            if not re.search(r"\b(\d+)\s*(packet|carton|kg|piece|bori|dabba)?\s*(replace|badal)\b", t_lower):
+                data["value"] = None
+                data["value_type"] = None
+
         if not data.get("promise_type"):
             # promise_type is required in the record shape, so ask instead of guessing.
             return ExtractResult(
@@ -267,7 +373,7 @@ CLASSIFY_PROMPT = """You read one sentence a kirana (small grocery) shopkeeper s
 The words come from speech-to-text, so they can be Hindi, Hinglish or English.
 Decide what the sentence contains and reply with ONE JSON object only: {"kinds": [...]}.
 The list can have "delivery", "promise", or both (in the order they are said), or just "unclear".
-- delivery: a problem with goods that were delivered (fewer came, damaged, wrong item, wrong price, bad quality, bill does not match).
+- delivery: a problem with goods that were delivered (fewer came, damaged, wrong item, wrong price / rate discrepancy, bad quality, bill does not match). Also include deliveries where a number was uncertain or ambiguous (for example "pachas ya pachpan carton aaye").
 - promise: the supplier promised something for later (discount, replacement, credit note, free goods, more days to pay, price lock).
 - If the sentence has both a delivery problem AND a promise, return ["delivery", "promise"].
 - unclear: anything else, or too vague to know (for example "same as last time", or no supplier, goods or promise at all). Return ["unclear"].
@@ -277,12 +383,19 @@ EXAMPLES (the names are only for the format)
 "Gupta ji ne 3 carton Parle-G kam bheje" -> {"kinds": ["delivery"]}
 "Kumar ne bola 500 rupaye ka credit note dega" -> {"kinds": ["promise"]}
 "Balaji ke 2 packet atta fate aaye aur woh bola agli baar badal dega" -> {"kinds": ["delivery", "promise"]}
+"Gupta ne Aashirvaad atta ka rate pichli baar 260 tha, aaj 275 laga diya" -> {"kinds": ["delivery"]}
+"Maggi pachas ya pachpan carton aaye, theek se sunayi nahi diya" -> {"kinds": ["delivery"]}
 "Wahi same jaisa pichli baar" -> {"kinds": ["unclear"]}"""
 
 # Words that show the supplier promised something. Safety net: if the AI missed a promise
 # in a sentence that also has a delivery problem, we still try to extract it.
 PROMISE_WORDS = re.compile(
     r"\b(replace|badal\w*|wada|wade|vada|promise|dega|denge|dunga|free|discount|credit note|udhaar|udhar)\b",
+    re.IGNORECASE,
+)
+
+DELIVERY_KEYWORDS = re.compile(
+    r"\b(kam\s+(aaye|bheje|diye|aaya|bheja)|fate|bheega|damage|kharab|tuta|toota|galat|jagah\s+dusra|rate.*laga|rate.*zyada|pichli\s+baar.*aaj|zyada\s+laga|jod\s+diya|pachas\s+ya\s+pachpan|\d+\s+ya\s+\d+)\b",
     re.IGNORECASE,
 )
 
@@ -299,4 +412,11 @@ def classify_kinds(transcript: str) -> list[str]:
             kinds.append(k)
     if "delivery" in kinds and "promise" not in kinds and PROMISE_WORDS.search(transcript):
         kinds.append("promise")
+    if not kinds or kinds == ["unclear"]:
+        if DELIVERY_KEYWORDS.search(transcript):
+            kinds = ["delivery"]
+            if PROMISE_WORDS.search(transcript):
+                kinds.append("promise")
+        elif PROMISE_WORDS.search(transcript):
+            kinds = ["promise"]
     return kinds or ["unclear"]

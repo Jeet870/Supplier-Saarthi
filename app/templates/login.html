@@ -1,0 +1,50 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Supplier Saarthi | Login{% endblock %}
+
+{% block content %}
+<form id="login-form" onsubmit="handleLoginSubmit(event)">
+  <div class="auth-form-group">
+    <label for="login-phone">Mobile number</label>
+    <input
+      type="tel"
+      id="login-phone"
+      class="auth-input"
+      inputmode="numeric"
+      maxlength="10"
+      placeholder="10 ank ka mobile number"
+      required
+      autofocus
+    >
+    <div class="auth-error-msg" id="phone-error"></div>
+  </div>
+
+  <div class="auth-form-group">
+    <label for="login-pin">4 ank ka PIN</label>
+    <div class="pin-input-wrap">
+      <input
+        type="password"
+        id="login-pin"
+        class="auth-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        required
+      >
+      <button type="button" class="btn-toggle-pin" onclick="togglePinVisibility('login-pin', this)">dikhao</button>
+    </div>
+    <div class="auth-error-msg" id="pin-error"></div>
+  </div>
+
+  <div class="auth-error-msg" id="global-login-error" style="text-align: center; margin-bottom: 0.5rem;"></div>
+
+  <button type="submit" class="auth-btn-primary" id="btn-login-submit">
+    Andar jaayein
+  </button>
+
+  <div class="auth-links">
+    <div><a href="/reset-pin">PIN bhool gaye?</a></div>
+    <div><a href="/signup">Nayi dukaan banayein</a></div>
+  </div>
+</form>
+{% endblock %}

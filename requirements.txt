@@ -8,4 +8,6 @@ httpx
 groq
 supabase
 rapidfuzz
+itsdangerous
+openpyxl
 pytest

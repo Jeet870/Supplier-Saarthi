@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}History | Supplier Saarthi{% endblock %}
+
+{% block content %}
+<div class="history-container" style="max-width: 680px; margin: 0 auto; padding-bottom: 24px;">
+
+  <!-- Summary Strip -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+    <div class="box-card" style="padding: 16px; border-left: 4px solid var(--primary); background: #f8fafc;">
+      <div style="font-size: 13px; font-weight: 600; color: var(--text-muted);">Is Mahine Ki Kharidari</div>
+      <div style="font-size: 22px; font-weight: 800; color: var(--text-main); margin-top: 4px;">
+        Rs {{ "{:,.0f}".format(month_total|default(0)) }}
+      </div>
+    </div>
+    <div class="box-card" style="padding: 16px; border-left: 4px solid #dc2626; background: #fff5f5;">
+      <div style="font-size: 13px; font-weight: 600; color: #991b1b;">Baaki (Unpaid) Rashi</div>
+      <div style="font-size: 22px; font-weight: 800; color: #dc2626; margin-top: 4px;">
+        Rs {{ "{:,.0f}".format(unpaid_total|default(0)) }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Buttons -->
+  <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+    <button
+      id="tab-btn-purchases"
+      type="button"
+      onclick="switchHistoryTab('purchases')"
+      class="tab-active"
+      style="flex: 1; min-height: 48px; border-radius: 12px; font-size: 16px; font-weight: 700; border: none; cursor: pointer; transition: all 0.2s;"
+    >
+      🛒 Kharidari (Purchases)
+    </button>
+    <button
+      id="tab-btn-activity"
+      type="button"
+      onclick="switchHistoryTab('activity')"
+      class="tab-inactive"
+      style="flex: 1; min-height: 48px; border-radius: 12px; font-size: 16px; font-weight: 700; border: none; cursor: pointer; transition: all 0.2s;"
+    >
+      📋 Gatividhi (Activity)
+    </button>
+  </div>
+
+  <!-- View 1: Purchases -->
+  <div id="tab-purchases-view">
+    <!-- Collapsible / Inline Manual Purchase Form -->
+    <div class="box-card" style="padding: 18px; margin-bottom: 20px; border: 1px solid #e2e8f0;">
+      <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main); margin: 0 0 14px 0;">
+        ➕ Nayi Kharidari Jodein
+      </h3>
+      <form id="add-purchase-form" onsubmit="handleAddPurchase(event)">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Vyapari (Supplier) *</label>
+            <select id="pur-supplier" class="form-input" style="width: 100%; box-sizing: border-box; height: 48px;" required>
+              <option value="">-- Vyapari Chunein --</option>
+              {% for s in suppliers %}
+              <option value="{{ s.id }}">{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Kharidari Tareekh</label>
+              <input type="date" id="pur-date" class="form-input" value="{{ today_date }}" style="width: 100%; box-sizing: border-box; height: 48px;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Bill / Invoice No.</label>
+              <input type="text" id="pur-invoice" class="form-input" placeholder="INV-001 (optional)" style="width: 100%; box-sizing: border-box; height: 48px;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Kul Rashi (Total Rs) *</label>
+              <input type="number" step="0.01" id="pur-total" class="form-input" placeholder="e.g. 5000" style="width: 100%; box-sizing: border-box; height: 48px;" required>
+            </div>
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Diya Gaya (Paid Rs)</label>
+              <input type="number" step="0.01" id="pur-paid" class="form-input" placeholder="0" style="width: 100%; box-sizing: border-box; height: 48px;">
+            </div>
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Khas Baat / Note (optional)</label>
+            <input type="text" id="pur-notes" class="form-input" placeholder="Jaise: 10 carton oil sath mein" style="width: 100%; box-sizing: border-box; height: 48px;">
+          </div>
+
+          <div id="purchase-form-error" style="color: #dc2626; font-size: 13px; font-weight: 600; display: none;"></div>
+
+          <button type="submit" id="btn-add-purchase" class="btn-primary" style="min-height: 52px; font-size: 16px; font-weight: 700; margin-top: 4px;">
+            + Kharidari Jodein
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Purchases List -->
+    <h3 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0 0 12px 0;">
+      Haal Hi Ki Kharidari (Latest Purchases)
+    </h3>
+
+    <div id="purchases-list">
+      {% for p in purchases %}
+      <div class="box-card" style="padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <div style="font-size: 16px; font-weight: 700; color: var(--text-main);">
+            {{ p.supplier_name or ('Supplier #' ~ p.supplier_id) }}
+          </div>
+          <div style="font-size: 13px; color: var(--text-muted); margin-top: 3px;">
+            📅 {{ p.purchase_date }} {% if p.invoice_no %}• Bill #{{ p.invoice_no }}{% endif %}
+          </div>
+          <div style="font-size: 13px; color: #475569; margin-top: 4px;">
+            Diya: <strong>Rs {{ "{:,.0f}".format(p.paid_amount|default(0)) }}</strong> / Kul: Rs {{ "{:,.0f}".format(p.total_amount|default(0)) }}
+          </div>
+        </div>
+
+        <div style="text-align: right; flex-shrink: 0;">
+          <div style="font-size: 17px; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">
+            Rs {{ "{:,.0f}".format(p.total_amount|default(0)) }}
+          </div>
+          {% if p.payment_status == 'PAID' %}
+            <span style="font-size: 12px; font-weight: 700; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 9999px;">
+              PAID
+            </span>
+          {% elif p.payment_status == 'PARTLY_PAID' %}
+            <span style="font-size: 12px; font-weight: 700; color: #b45309; background: #fef3c7; padding: 4px 10px; border-radius: 9999px;">
+              PARTLY
+            </span>
+          {% else %}
+            <span style="font-size: 12px; font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 4px 10px; border-radius: 9999px;">
+              UNPAID
+            </span>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="box-card" style="text-align: center; padding: 32px 20px;">
+        <div style="font-size: 32px; margin-bottom: 8px;">🛒</div>
+        <div style="font-size: 16px; font-weight: 700; color: var(--text-main);">Abhi koi kharidari record nahi hai</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Upar diye form se pehli kharidari jodein.</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- View 2: Activity Log -->
+  <div id="tab-activity-view" style="display: none;">
+    <h3 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0 0 12px 0;">
+      Dukaan Ki Halchal (Activity Trail)
+    </h3>
+    <div id="activity-list"></div>
+    <div id="activity-empty" class="box-card" style="text-align: center; padding: 32px 20px; display: none;">
+      <div style="font-size: 32px; margin-bottom: 8px;">📋</div>
+      <div style="font-size: 16px; font-weight: 700; color: var(--text-main);">Abhi koi gatividhi darj nahi hui</div>
+    </div>
+    <div style="text-align: center; margin-top: 16px;">
+      <button
+        id="btn-load-more-activity"
+        type="button"
+        onclick="loadActivity(true)"
+        class="btn-secondary"
+        style="min-height: 48px; padding: 0 24px; font-weight: 700; border-radius: 10px; display: none;"
+      >
+        Aur dikhao
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<style>
+.tab-active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+}
+.tab-inactive {
+  background: #f1f5f9;
+  color: #64748b;
+}
+.tab-inactive:hover {
+  background: #e2e8f0;
+}
+</style>
+
+<script src="/static/history.js"></script>
+{% endblock %}

@@ -1,17 +1,47 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
+<<<<<<< HEAD
 from app.routers import pages, voice, records, tts
+=======
+from app.auth import NeedLogin, require_login
+from app.config import settings
+from app.routers import auth, history, pages, records, voice
+>>>>>>> f86333a2bea33109507eb92e6e9696c7198973b4
 
 app = FastAPI(title="Supplier Saarthi")
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.SESSION_SECRET or "saarthi_session_secret_change_me_super_secure_key_123456",
+    max_age=30 * 24 * 3600,  # 30 days
+    same_site="lax",
+    https_only=settings.COOKIE_SECURE,
+)
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-app.include_router(pages.router)
-app.include_router(voice.router)
-app.include_router(records.router)
-app.include_router(tts.router)
+# Public routes (accessible without login)
+app.include_router(auth.router)
+app.include_router(pages.public_router)
+
+# Protected routes (require active shop login)
+app.include_router(pages.router, dependencies=[Depends(require_login)])
+app.include_router(voice.router, dependencies=[Depends(require_login)])
+app.include_router(records.router, dependencies=[Depends(require_login)])
+app.include_router(history.router, dependencies=[Depends(require_login)])
+app.include_router(tts.router, dependencies=[Depends(require_login)])
+
+
+@app.exception_handler(NeedLogin)
+async def need_login_exception_handler(request: Request, exc: NeedLogin):
+    """Handle unauthenticated access: 401 for API, redirect to /login for pages."""
+    if request.url.path.startswith("/api/"):
+        return JSONResponse(status_code=401, content={"error": "Pehle login karein."})
+    return RedirectResponse(url="/login", status_code=303)
 
 
 @app.exception_handler(RequestValidationError)

@@ -7,10 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Literal, Optional
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.auth import current_shop_id
 from app.config import settings
 from app.matching import load_lists
 from app.voice.extract import DELIVERY, PROMISE, classify_kinds, extract_record
@@ -146,13 +147,14 @@ def _item(kind: str, record_type: str, result, text: str) -> dict:
 
 
 @router.post("/api/extract")
-def extract(body: ExtractRequest):
+def extract(body: ExtractRequest, shop_id: int = Depends(current_shop_id)):
+    sid = shop_id if isinstance(shop_id, int) else 1
     text = (body.text or "").strip()
     if not text:
         return _error("Text is empty. Please say it again.")
 
     try:
-        suppliers, products = load_lists()
+        suppliers, products = load_lists(sid)
     except Exception as e:
         return _error(f"Could not read the supplier and product lists: {e}", 500)
 
@@ -199,7 +201,8 @@ class QueryRequest(BaseModel):
 
 
 @router.post("/api/query")
-def answer_query(body: QueryRequest):
+def answer_query(body: QueryRequest, shop_id: int = Depends(current_shop_id)):
+    sid = shop_id if isinstance(shop_id, int) else 1
     """Answer voice questions from shopkeepers about pending deliveries and promises (Task 4A-1)."""
     text = (body.text or "").strip()
     if not text:
@@ -208,7 +211,7 @@ def answer_query(body: QueryRequest):
     try:
         from app.matching import load_lists, match_id
         from app import db
-        suppliers, products = load_lists()
+        suppliers, products = load_lists(sid)
     except Exception as e:
         return _error(f"Could not load master data: {e}", 500)
 
@@ -235,7 +238,7 @@ def answer_query(body: QueryRequest):
     record_type = "SUPPLIER_PROMISE" if is_promise_query and not is_damage_query else None
 
     try:
-        records = db.get_pending_records(supplier_id=matched_supplier_id, record_type=record_type)
+        records = db.get_pending_records(sid, supplier_id=matched_supplier_id, record_type=record_type)
     except Exception as e:
         return _error(f"Could not query pending records: {e}", 500)
 

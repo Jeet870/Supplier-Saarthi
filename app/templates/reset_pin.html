@@ -1,0 +1,75 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Supplier Saarthi | PIN Reset{% endblock %}
+
+{% block content %}
+<form id="reset-pin-form" onsubmit="handleResetPinSubmit(event)">
+  <div class="auth-form-group">
+    <label for="reset-phone">Mobile number</label>
+    <input
+      type="tel"
+      id="reset-phone"
+      class="auth-input"
+      inputmode="numeric"
+      maxlength="10"
+      placeholder="10 ank ka mobile number"
+      required
+      autofocus
+    >
+  </div>
+
+  <div class="auth-form-group">
+    <label for="reset-recovery">Yaad rakhne wala shabd</label>
+    <input
+      type="text"
+      id="reset-recovery"
+      class="auth-input"
+      placeholder="Jo dukaan banate waqt dala tha"
+      required
+    >
+  </div>
+
+  <div class="auth-form-group">
+    <label for="reset-pin-new">Naya 4 ank ka PIN</label>
+    <div class="pin-input-wrap">
+      <input
+        type="password"
+        id="reset-pin-new"
+        class="auth-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        required
+      >
+      <button type="button" class="btn-toggle-pin" onclick="togglePinVisibility('reset-pin-new', this)">dikhao</button>
+    </div>
+  </div>
+
+  <div class="auth-form-group">
+    <label for="reset-pin-confirm">Naya PIN dobara</label>
+    <div class="pin-input-wrap">
+      <input
+        type="password"
+        id="reset-pin-confirm"
+        class="auth-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        required
+      >
+      <button type="button" class="btn-toggle-pin" onclick="togglePinVisibility('reset-pin-confirm', this)">dikhao</button>
+    </div>
+  </div>
+
+  <div class="auth-error-msg" id="global-reset-error" style="text-align: center; margin-bottom: 0.5rem;"></div>
+  <div id="reset-success-msg" style="color: #16a34a; font-weight: 600; text-align: center; display: none; margin-bottom: 0.5rem;"></div>
+
+  <button type="submit" class="auth-btn-primary" id="btn-reset-submit">
+    PIN badlein
+  </button>
+
+  <div class="auth-links">
+    <div><a href="/login">Login par wapas jaayein</a></div>
+  </div>
+</form>
+{% endblock %}

@@ -1,31 +1,28 @@
 /**
- * Supplier Saarthi - Service Worker (Task 5C-1)
- * Caches core app shells and assets for seamless offline operation.
+ * Supplier Saarthi - Service Worker (Task 2B-4)
+ * Caches core static assets for fast loading and offline safety.
+ * Dynamic pages depend on user auth and are never pre-cached into the global shell.
  */
 
-const CACHE_NAME = 'supplier-saarthi-cache-v1';
+const CACHE_NAME = 'supplier-saarthi-cache-v2';
 const CORE_ASSETS = [
-  '/',
-  '/delivery',
-  '/promise',
-  '/pending',
-  '/suppliers',
-  '/confirmation',
   '/static/css/style.css',
   '/static/app.js',
+  '/static/auth.js',
+  '/static/history.js',
   '/static/manifest.json',
   '/static/img/icon.svg',
   '/static/img/icon-192.png',
   '/static/img/icon-512.png',
 ];
 
-// Install: Pre-cache static shell & pages
+// Install: Pre-cache static assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Pre-caching offline app shell');
+      console.log('[SW] Pre-caching static assets');
       return cache.addAll(CORE_ASSETS).catch((err) => {
-        console.warn('[SW] Some assets failed to pre-cache:', err);
+        console.warn('[SW] Some static assets failed to pre-cache:', err);
       });
     })
   );
@@ -64,12 +61,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML page navigations: Network-first, fallback to cached page
+  // HTML page navigations: Network-first, only cache successful non-redirected responses
   if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (networkResponse && networkResponse.status === 200 && !networkResponse.redirected) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }
@@ -79,8 +76,7 @@ self.addEventListener('fetch', (event) => {
           console.log('[SW] Offline - serving cached navigation:', url.pathname);
           return caches.match(request).then((cached) => {
             if (cached) return cached;
-            // Fallback to Home if specific sub-page not cached
-            return caches.match('/');
+            return caches.match('/login');
           });
         })
     );
@@ -111,7 +107,6 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          // Fallback if totally offline
           return caches.match('/static/css/style.css');
         });
     })
