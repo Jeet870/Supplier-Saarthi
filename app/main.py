@@ -3,15 +3,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
-
-<<<<<<< HEAD
-from app.routers import pages, voice, records, tts
-=======
 from app.auth import NeedLogin, require_login
 from app.config import settings
-from app.routers import auth, history, pages, records, voice
->>>>>>> f86333a2bea33109507eb92e6e9696c7198973b4
-
+from app.routers import auth, history, pages, records, tts, voice
 app = FastAPI(title="Supplier Saarthi")
 
 app.add_middleware(
