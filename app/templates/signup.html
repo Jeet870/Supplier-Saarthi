@@ -1,0 +1,97 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Supplier Saarthi | Nayi Dukaan Banayein{% endblock %}
+
+{% block content %}
+<form id="signup-form" onsubmit="handleSignupSubmit(event)">
+  <div class="auth-form-group">
+    <label for="signup-shop">Dukaan ka naam</label>
+    <input
+      type="text"
+      id="signup-shop"
+      class="auth-input"
+      placeholder="Jaise: Gupta General Store"
+      required
+      autofocus
+    >
+  </div>
+
+  <div class="auth-form-group">
+    <label for="signup-owner">Aapka naam</label>
+    <input
+      type="text"
+      id="signup-owner"
+      class="auth-input"
+      placeholder="Jaise: Rajesh Gupta"
+      required
+    >
+  </div>
+
+  <div class="auth-form-group">
+    <label for="signup-phone">Phone number</label>
+    <input
+      type="tel"
+      id="signup-phone"
+      class="auth-input"
+      inputmode="numeric"
+      maxlength="10"
+      placeholder="10 ank ka mobile number"
+      required
+    >
+  </div>
+
+  <div class="auth-form-group">
+    <label for="signup-pin">4 ank ka PIN</label>
+    <div class="pin-input-wrap">
+      <input
+        type="password"
+        id="signup-pin"
+        class="auth-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        required
+      >
+      <button type="button" class="btn-toggle-pin" onclick="togglePinVisibility('signup-pin', this)">dikhao</button>
+    </div>
+  </div>
+
+  <div class="auth-form-group">
+    <label for="signup-pin-confirm">PIN dobara</label>
+    <div class="pin-input-wrap">
+      <input
+        type="password"
+        id="signup-pin-confirm"
+        class="auth-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        required
+      >
+      <button type="button" class="btn-toggle-pin" onclick="togglePinVisibility('signup-pin-confirm', this)">dikhao</button>
+    </div>
+  </div>
+
+  <div class="auth-form-group">
+    <label for="signup-recovery">Yaad rakhne wala ek shabd</label>
+    <small style="color: #64748b; display: block; margin-bottom: 0.3rem;">PIN bhoolne par kaam aayega (jaise: ganesh, laxmi)</small>
+    <input
+      type="text"
+      id="signup-recovery"
+      class="auth-input"
+      placeholder="Koyi ek aasan shabd"
+      required
+    >
+  </div>
+
+  <div class="auth-error-msg" id="global-signup-error" style="text-align: center; margin-bottom: 0.5rem;"></div>
+
+  <button type="submit" class="auth-btn-primary" id="btn-signup-submit">
+    Dukaan banayein
+  </button>
+
+  <div class="auth-links">
+    <div><a href="/login">Pehle se dukaan hai? Login karein</a></div>
+  </div>
+</form>
+{% endblock %}

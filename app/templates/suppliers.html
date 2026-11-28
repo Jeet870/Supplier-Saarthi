@@ -3,7 +3,7 @@
 {% block title %}Suppliers | Supplier Saarthi{% endblock %}
 
 {% block content %}
-<div class="suppliers-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+<div class="suppliers-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
   <div>
     <h2 style="font-size: 20px; font-weight: 800; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
       🏪 Dukaan ke Vyapari
@@ -13,6 +13,35 @@
     </h2>
     <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
       Apne sabhi registered distributors aur unka hisaab dekhein
+    </div>
+  </div>
+  <button id="toggle-add-supplier-btn" onclick="toggleAddSupplier()" class="btn-primary" style="padding: 10px 16px; font-size: 14px; font-weight: 700; border-radius: 10px; display: flex; align-items: center; gap: 6px;">
+    <span>➕</span> Naya Supplier Jodein
+  </button>
+</div>
+
+<!-- Add Supplier Inline Card (Hidden by default) -->
+<div id="add-supplier-card" class="box-card" style="display: none; margin-bottom: 20px; border: 2px solid var(--primary-light); background: #f8fafc; padding: 18px;">
+  <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main); margin: 0 0 12px 0;">
+    ➕ Naya Vyapari Jodein
+  </h3>
+  <div style="display: flex; flex-direction: column; gap: 12px;">
+    <div>
+      <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Vyapari ka Naam *</label>
+      <input type="text" id="new-sup-name" class="form-input" placeholder="Jaise: Bansal Provisions" style="width: 100%; box-sizing: border-box;">
+    </div>
+    <div>
+      <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px;">Bolchal ka Naam / Alias (optional, comma alag karein)</label>
+      <input type="text" id="new-sup-alias" class="form-input" placeholder="Jaise: bansal, bansal ji" style="width: 100%; box-sizing: border-box;">
+    </div>
+    <div id="sup-form-error" style="color: #dc2626; font-size: 13px; font-weight: 600; display: none;"></div>
+    <div style="display: flex; gap: 10px; margin-top: 4px;">
+      <button type="button" onclick="submitNewSupplier()" class="btn-primary" style="flex: 1; min-height: 48px; font-weight: 700;">
+        Dukaan Par Jodein
+      </button>
+      <button type="button" onclick="toggleAddSupplier()" class="btn-secondary" style="min-height: 48px; padding: 0 16px;">
+        Radd Karein
+      </button>
     </div>
   </div>
 </div>
@@ -75,6 +104,55 @@ function filterSuppliers() {
       card.style.display = 'none';
     }
   });
+}
+
+function toggleAddSupplier() {
+  const card = document.getElementById('add-supplier-card');
+  const err = document.getElementById('sup-form-error');
+  if (err) err.style.display = 'none';
+  if (card.style.display === 'none' || card.style.display === '') {
+    card.style.display = 'block';
+    document.getElementById('new-sup-name').focus();
+  } else {
+    card.style.display = 'none';
+  }
+}
+
+async function submitNewSupplier() {
+  const nameInput = document.getElementById('new-sup-name');
+  const aliasInput = document.getElementById('new-sup-alias');
+  const errDiv = document.getElementById('sup-form-error');
+  const name = nameInput.value.trim();
+  const rawAlias = aliasInput.value.trim();
+  
+  if (!name) {
+    errDiv.textContent = 'Kripya vyapari ka naam likhein.';
+    errDiv.style.display = 'block';
+    return;
+  }
+  
+  const aliases = rawAlias
+    ? rawAlias.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+    : [];
+    
+  try {
+    const res = await fetch('/api/suppliers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, aliases: aliases })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errDiv.textContent = data.error || 'Vyapari jodne mein samasya aayi.';
+      errDiv.style.display = 'block';
+      return;
+    }
+    // Reload suppliers page to display the new entry
+    window.location.reload();
+  } catch (e) {
+    errDiv.textContent = 'Server se sampark nahi ho paya.';
+    errDiv.style.display = 'block';
+  }
 }
 </script>
 {% endblock %}

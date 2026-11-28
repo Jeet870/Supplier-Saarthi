@@ -6,8 +6,17 @@ readback logic, compound utterance support, and branding integrity.
 from unittest.mock import patch
 import pytest
 from starlette.testclient import TestClient
+from app.auth import current_shop_id, require_login
 from app.main import app
 from app.voice.readback import build_readback
+
+app.dependency_overrides[require_login] = lambda: {
+    "id": 1,
+    "shop_id": 1,
+    "name": "Raju Sharma",
+    "phone": "9000000001",
+}
+app.dependency_overrides[current_shop_id] = lambda: 1
 
 client = TestClient(app)
 

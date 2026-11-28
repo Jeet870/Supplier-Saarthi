@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>{% block title %}Supplier Saarthi | Login{% endblock %}</title>
+  
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" type="image/svg+xml" href="/static/img/icon.svg">
+  <style>
+    .auth-container {
+      max-width: 440px;
+      margin: 2rem auto;
+      padding: 1.5rem;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    .auth-brand {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .auth-brand-icon {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+    }
+    .auth-brand h1 {
+      font-size: 1.75rem;
+      color: #1e293b;
+      margin: 0;
+    }
+    .auth-brand p {
+      color: #64748b;
+      font-size: 1rem;
+      margin-top: 0.25rem;
+    }
+    .auth-form-group {
+      margin-bottom: 1.25rem;
+    }
+    .auth-form-group label {
+      display: block;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.5rem;
+    }
+    .auth-input {
+      width: 100%;
+      height: 56px;
+      padding: 0 1rem;
+      font-size: 1.25rem;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    .auth-input:focus {
+      border-color: #2563eb;
+    }
+    .pin-input-wrap {
+      position: relative;
+    }
+    .btn-toggle-pin {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      font-size: 0.95rem;
+      color: #2563eb;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 10px;
+    }
+    .auth-btn-primary {
+      width: 100%;
+      height: 56px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: #16a34a;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-top: 1rem;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+      transition: background 0.2s;
+    }
+    .auth-btn-primary:active {
+      background: #15803d;
+    }
+    .auth-error-msg {
+      color: #dc2626;
+      font-size: 0.95rem;
+      margin-top: 0.4rem;
+      font-weight: 500;
+      display: none;
+    }
+    .auth-links {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 1rem;
+    }
+    .auth-links a {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-block;
+      margin: 0.4rem 0.6rem;
+    }
+    .auth-links a:hover {
+      text-decoration: underline;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body style="background-color: #f8fafc;">
+  <div class="auth-container">
+    <div class="auth-brand">
+      <div class="auth-brand-icon">🤝</div>
+      <h1>Supplier Saarthi</h1>
+      <p>Delivery check. Promise yaad. Paisa bachao.</p>
+    </div>
+    {% block content %}{% endblock %}
+  </div>
+
+  <script src="/static/auth.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

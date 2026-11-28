@@ -1,0 +1,58 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Supplier Saarthi | Setup Suppliers{% endblock %}
+
+{% block content %}
+<div class="setup-wrap">
+  <h2 style="font-size: 1.4rem; color: #1e293b; margin-top: 0;">Apne suppliers jodein</h2>
+  <p style="color: #64748b; font-size: 1rem; margin-bottom: 1.5rem;">
+    Jinse aap maal mangwate hain, unke naam yahan daalein.
+  </p>
+
+  <form id="setup-supplier-form" onsubmit="handleSetupAddSupplier(event)">
+    <div class="auth-form-group">
+      <label for="setup-sup-name">Supplier ka naam</label>
+      <input
+        type="text"
+        id="setup-sup-name"
+        class="auth-input"
+        placeholder="Jaise: Sharma Distributors"
+        required
+        autofocus
+      >
+    </div>
+
+    <div class="auth-form-group">
+      <label for="setup-sup-alias">Aap kya bulate hain? (Optional)</label>
+      <input
+        type="text"
+        id="setup-sup-alias"
+        class="auth-input"
+        placeholder="Jaise: Sharma ji, Sharma"
+      >
+    </div>
+
+    <div class="auth-error-msg" id="setup-error"></div>
+
+    <button type="submit" class="auth-btn-primary" style="background: #2563eb; margin-top: 0.5rem;" id="btn-add-sup">
+      + Supplier jodein
+    </button>
+  </form>
+
+  <div style="margin-top: 1.5rem;">
+    <h3 style="font-size: 1.1rem; color: #334155; margin-bottom: 0.5rem;">Aapke suppliers:</h3>
+    <ul id="setup-suppliers-list" style="list-style: none; padding: 0; margin: 0; min-height: 40px;">
+      <li style="color: #94a3b8; font-style: italic;" id="setup-empty-hint">Abhi koyi supplier nahi joda gaya.</li>
+    </ul>
+  </div>
+
+  <div style="margin-top: 2rem; text-align: center;">
+    <a href="/" class="auth-btn-primary" style="display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      Aage badhein ➔
+    </a>
+    <div style="margin-top: 1rem;">
+      <a href="/" style="color: #64748b; text-decoration: none; font-size: 0.95rem;">Baad mein karunga</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

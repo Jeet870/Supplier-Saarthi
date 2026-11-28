@@ -42,10 +42,18 @@
         <a href="/suppliers" class="nav-link {% if active_page == 'suppliers' %}active{% endif %}">Suppliers</a>
       </nav>
 
-      <!-- Live Connection Pill -->
-      <div class="connection-status-pill" id="global-status-pill">
-        <span class="status-dot-pulse"></span>
-        <span id="global-status-text">Online</span>
+      <!-- Live Connection Pill & Shop User -->
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div class="connection-status-pill" id="global-status-pill">
+          <span class="status-dot-pulse"></span>
+          <span id="global-status-text">Online</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span id="header-shop-name" style="font-weight: 600; font-size: 0.95rem; color: #1e293b;">{{ shop_name or 'Demo Kirana' }}</span>
+          <button type="button" onclick="saarthiLogout()" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600; color: #dc2626; cursor: pointer;">
+            Bahar
+          </button>
+        </div>
       </div>
     </header>
 
@@ -80,6 +88,7 @@
   </div>
   
   <!-- Client JavaScript Application Bundle -->
+  <script src="/static/auth.js"></script>
   <script src="/static/app.js"></script>
   <script>
     // Register Service Worker for offline operation & Add to Home Screen (Task 5C-1)

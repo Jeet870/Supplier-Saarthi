@@ -130,3 +130,29 @@ Record = Annotated[
     Union[DeliveryDiscrepancy, SupplierPromise],
     Field(discriminator="record_type"),
 ]
+
+
+# ---------- Purchase Models (Task 2B-5) ----------
+
+class PurchaseItem(BaseModel):
+    product_id: Optional[int] = None
+    product_name: str
+    unit: Optional[str] = "unit"
+    qty: float = Field(..., ge=0)
+    rate_rs: float = Field(..., ge=0)
+    amount_rs: float = Field(..., ge=0)
+
+
+class Purchase(BaseModel):
+    id: Optional[int] = None
+    supplier_id: int
+    supplier_name: Optional[str] = None
+    purchase_date: Optional[date] = None
+    invoice_no: Optional[str] = None
+    items: list[PurchaseItem] = Field(default_factory=list)
+    total_amount: float = Field(..., ge=0)
+    paid_amount: float = Field(default=0.0, ge=0)
+    payment_status: Optional[str] = None  # PAID, PARTLY_PAID, UNPAID
+    source: Optional[str] = "MANUAL"  # MANUAL, VOICE, EXCEL
+    transcript: Optional[str] = None
+    notes: Optional[str] = None

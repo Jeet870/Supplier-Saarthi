@@ -15,8 +15,8 @@ HARD RULES
 5. If something important is missing or unclear, put ONE short question in "clarification_question"
    (simple Hinglish, under 15 words) and the reason in "clarification_reason". If nothing is missing, both are null.
    clarification_reason is one of: AMBIGUOUS_NUMBER, SUPPLIER_MISSING, PRODUCT_MISSING, ISSUE_UNCLEAR, PROMISE_UNCLEAR, OTHER.
-6. If a spoken number could be two different numbers (for example pachas vs pachpan), set that number to null
-   and ask which one, naming BOTH options in the question (for example "Maggi 50 carton ya 55 carton?"),
+6. If a spoken number could be two different numbers (for example pachas vs pachpan, 50 vs 55), set that number to null
+   and ask which one, naming BOTH options in the question (for example "Maggi 50 carton ya 55 carton aaye?"),
    with clarification_reason AMBIGUOUS_NUMBER. This question comes before any other question.
 7. "Same as last time" or "usual rate" is not a value. Leave it null.
 8. Reply with ONE JSON object only. No text before or after it, no markdown.
@@ -35,8 +35,8 @@ DELIVERY_SCHEMA = """Return exactly this JSON shape:
       "product_name": string or null,
       "unit": string or null,            // carton, packet, kg, bag, piece ...
       "expected_qty": number or null,    // what was ordered or written on the bill
-      "received_qty": number or null,    // what actually came
-      "damaged_qty": number or null,     // only for packs that are physically damaged
+      "received_qty": number or null,    // what actually came in good condition (null if only damaged items mentioned)
+      "damaged_qty": number or null,     // only for packs that are physically damaged, wet, torn or crushed
       "shortage_qty": number or null,    // only if the shopkeeper said how much is missing
       "issues": [                        // EVERY separate problem with this product, in the order said
         {"type": string, "detail": string or null, "qty": number or null}
@@ -59,14 +59,15 @@ DELIVERY RULES
   (Roman letters, for example "ghun lag gaya"), "qty" is how many were affected if said, otherwise null.
 - Use one of these known categories whenever it fits:
     MISSING_QTY      fewer came than expected (e.g. "3 carton kam bheje" -> shortage_qty: 3, issue: MISSING_QTY)
-    DAMAGED          packs physically broken, torn, crushed or leaking
-    QUALITY          goods themselves are bad: insects or mites (keede, ghun), fungus, bad smell, wet, stale,
+    DAMAGED          packs physically broken, torn, crushed, wet or leaking
+    QUALITY          goods themselves are bad: insects or mites (keede, ghun), fungus, bad smell, stale,
                      expired or too close to expiry date
-    WRONG_SKU        a different product, brand or size came
+    WRONG_SKU        a different product, brand or size came (e.g. "Parle-G ki jagah dusra biscuit bhej diya, 2 carton" -> product_name: "Parle-G", received_qty: 2, issue: WRONG_SKU)
     PRICE_MISMATCH   bill price is different from the agreed price (e.g. "rate 260 tha, 275 laga diya" -> amount_diff_rs: 15, issue: PRICE_MISMATCH)
-    INVOICE_MISMATCH bill and goods do not match in another way (for example wrong bill total)
+    INVOICE_MISMATCH bill and goods do not match in another way (for example wrong bill total: "total 200 rupaye zyada jod diya" -> amount_diff_rs: 200, issue: INVOICE_MISMATCH)
 - When a speaker says "N kam bheje" / "N kam aaye", always populate shortage_qty with N and issue with MISSING_QTY.
 - When a speaker mentions old rate vs new rate, calculate the rupee difference in amount_diff_rs and set issue to PRICE_MISMATCH.
+- When a speaker ONLY mentions damaged, wet, torn or broken items (e.g. "ek carton poora bheega hua aaya", "Surf Excel ke 2 packet fate hue the") and did NOT state an ordered quantity, set damaged_qty to that number (e.g. 1 or 2) and leave received_qty as null. Do NOT set received_qty equal to damaged_qty.
 - If a problem fits NONE of these, make up a short new category yourself: 1 to 3 English words in CAPITAL
   LETTERS joined by underscores (for example LATE_DELIVERY, WRONG_WEIGHT, MISSING_FREE_ITEM, EXPIRED_STOCK).
   Name what the problem really is. Do not use a known category that does not truly fit. Use OTHER only if you cannot name it.
@@ -78,20 +79,17 @@ DELIVERY RULES
 DELIVERY_EXAMPLE = """EXAMPLE 1 (the names and numbers are only for the format)
 Speech: "Sharma Distributors ne kal Maggi 5 carton bola tha, 4 hi aaye. Surf Excel ke 2 packet phate hue the."
 JSON: {"supplier_name": "Sharma Distributors", "event_date": "<yesterday>", "lines": [
- {"product_name": "Maggi", "unit": "carton", "expected_qty": 5, "received_qty": 4, "damaged_qty": null, "shortage_qty": null,
-  "issues": [{"type": "MISSING_QTY", "detail": "4 hi aaye", "qty": null}], "amount_diff_rs": null, "note": null},
+ {"product_name": "Maggi", "unit": "carton", "expected_qty": 5, "received_qty": 4, "damaged_qty": null, "shortage_qty": 1,
+  "issues": [{"type": "MISSING_QTY", "detail": "4 hi aaye", "qty": 1}], "amount_diff_rs": null, "note": null},
  {"product_name": "Surf Excel", "unit": "packet", "expected_qty": null, "received_qty": null, "damaged_qty": 2, "shortage_qty": null,
   "issues": [{"type": "DAMAGED", "detail": "phate hue", "qty": 2}], "amount_diff_rs": null, "note": null}],
  "clarification_question": null}
 
-EXAMPLE 2: two problems with the same product, and a new category
-Speech: "Kumar ne Tata Salt 10 carton bola tha, 8 aaye, aur 3 carton ka dabba geela tha, delivery bhi 2 din late aayi."
-JSON: {"supplier_name": "Kumar", "event_date": null, "lines": [
- {"product_name": "Tata Salt", "unit": "carton", "expected_qty": 10, "received_qty": 8, "damaged_qty": null, "shortage_qty": null,
-  "issues": [{"type": "MISSING_QTY", "detail": "8 aaye", "qty": null},
-             {"type": "QUALITY", "detail": "dabba geela tha", "qty": 3},
-             {"type": "LATE_DELIVERY", "detail": "2 din late", "qty": null}],
-  "amount_diff_rs": null, "note": null}],
+EXAMPLE 2: rate mismatch
+Speech: "Gupta ne Aashirvaad atta ka rate pichli baar 260 tha, aaj 275 laga diya."
+JSON: {"supplier_name": "Gupta Wholesale", "event_date": "<today>", "lines": [
+ {"product_name": "Aashirvaad Atta 5kg", "unit": null, "expected_qty": null, "received_qty": null, "damaged_qty": null, "shortage_qty": null,
+  "issues": [{"type": "PRICE_MISMATCH", "detail": "rate 260 tha, aaj 275 laga diya", "qty": null}], "amount_diff_rs": 15, "note": null}],
  "clarification_question": null}
 """
 
@@ -103,7 +101,7 @@ PROMISE_SCHEMA = """Return exactly this JSON shape:
   "product_name": string or null,
   "value": number or null,
   "value_type": "PERCENT" | "AMOUNT_RS" | "QUANTITY" | "DAYS" or null,
-  "unit": string or null,                  // carton, packet, kg ... mainly for QUANTITY
+  "unit": string or null,                  // carton, packet, kg ... mainly for QUANTITY, or unit of item being replaced
   "applies_to": "NEXT_ORDER" | "DATE" | "NONE",
   "follow_up_date": "YYYY-MM-DD" or null,
   "clarification_question": string or null,
@@ -115,18 +113,15 @@ PROMISE RULES
   a credit note, more days to pay, or a price that will not change.
 - When the shopkeeper says "N% extra dena", "N% extra" or "N% discount", promise_type is DISCOUNT, value is N, value_type is PERCENT.
 - When the supplier agrees to send short or damaged items later ("kal bhej denge", "agli delivery mein dega", "replace karega"), promise_type is REPLACEMENT.
-- applies_to: NEXT_ORDER if the shopkeeper said "agli baar" / "next order"; DATE if a specific date was said
-  (put that date in follow_up_date); otherwise NONE.
+- If a replacement or goods are promised for a product, preserve the unit of the product (e.g. "packet", "carton", "kg") in "unit", even if "value" is null.
+- applies_to:
+    "NEXT_ORDER" if the shopkeeper said "agli baar", "agli delivery", "agle order", "next order", or "next delivery".
+    "DATE" if a specific date or relative time was said:
+        - "kal" / "tomorrow" -> follow_up_date = TODAY + 1 day
+        - "agle hafte" / "next week" -> follow_up_date = TODAY + 7 days
+    "NONE" if no time or next order was mentioned.
 - If the type of promise is unclear, promise_type is null and you ask.
 - The speech may also describe a delivery problem (short, damaged, wrong item). Ignore that part here, it is handled separately.
-"""
-
-DELIVERY_EXAMPLE = """EXAMPLE (the names and numbers are only for the format)
-Speech: "Sharma Distributors ne kal Maggi 5 carton bola tha, 4 hi aaye. Surf Excel ke 2 packet phate hue the."
-JSON: {"supplier_name": "Sharma Distributors", "event_date": "<yesterday>", "lines": [
- {"product_name": "Maggi", "unit": "carton", "expected_qty": 5, "received_qty": 4, "damaged_qty": null, "shortage_qty": null, "issue": "MISSING_QTY", "amount_diff_rs": null, "note": null},
- {"product_name": "Surf Excel", "unit": "packet", "expected_qty": null, "received_qty": null, "damaged_qty": 2, "shortage_qty": null, "issue": "DAMAGED", "amount_diff_rs": null, "note": "phate hue"}],
- "clarification_question": null}
 """
 
 PROMISE_EXAMPLE = """EXAMPLE (the names and numbers are only for the format)

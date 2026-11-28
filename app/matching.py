@@ -13,16 +13,18 @@ from app import db
 
 MIN_SCORE = 0.75
 _CACHE_SECONDS = 30
-_cache = {"at": 0.0, "suppliers": [], "products": []}
+_shop_cache: dict[int, dict] = {}
 
 
-def load_lists(max_age: int = _CACHE_SECONDS) -> tuple[list[dict], list[dict]]:
-    """Return (suppliers, products) from the database. Kept for 30 seconds so we do not ask every time."""
-    if time.time() - _cache["at"] > max_age or not _cache["suppliers"]:
-        _cache["suppliers"] = db.get_suppliers()
-        _cache["products"] = db.get_products()
-        _cache["at"] = time.time()
-    return _cache["suppliers"], _cache["products"]
+def load_lists(shop_id: int = 1, max_age: int = _CACHE_SECONDS) -> tuple[list[dict], list[dict]]:
+    """Return (suppliers, products) from the database for shop_id. Kept for 30 seconds so we do not ask every time."""
+    now = time.time()
+    cached = _shop_cache.get(shop_id)
+    if not cached or (now - cached.get("at", 0.0) > max_age) or not cached.get("suppliers"):
+        sups = db.get_suppliers(shop_id)
+        prods = db.get_products(shop_id)
+        _shop_cache[shop_id] = {"at": now, "suppliers": sups, "products": prods}
+    return _shop_cache[shop_id]["suppliers"], _shop_cache[shop_id]["products"]
 
 
 def _norm(text: str) -> str:
@@ -77,11 +79,11 @@ def match_id(
     return scores[0][1]["id"], scores[0][1]["name"]
 
 
-def match_supplier(spoken: Optional[str]) -> tuple[Optional[int], Optional[str]]:
-    suppliers, _ = load_lists()
+def match_supplier(spoken: Optional[str], shop_id: int = 1) -> tuple[Optional[int], Optional[str]]:
+    suppliers, _ = load_lists(shop_id)
     return match_id(spoken, suppliers, SUPPLIER_GENERIC_WORDS)
 
 
-def match_product(spoken: Optional[str]) -> tuple[Optional[int], Optional[str]]:
-    _, products = load_lists()
+def match_product(spoken: Optional[str], shop_id: int = 1) -> tuple[Optional[int], Optional[str]]:
+    _, products = load_lists(shop_id)
     return match_id(spoken, products)

@@ -26,6 +26,34 @@ Neighborhood kirana stores receive 15–30 supplier deliveries every week while 
 
 ---
 
+## 👥 Demo Logins & Multi-Tenancy
+
+Supplier Saarthi provides pre-seeded demo accounts with strict shop-level isolation:
+
+| Shop Name | Owner Name | Phone (10 digits) | 4-Digit PIN | Recovery Word | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Demo Kirana Store** | Raju Sharma | `9000000001` | `1234` | `ganesh` | Primary shop with 4 suppliers and 7 canonical records |
+| **Sharma General Store** | Meena Gupta | `9000000002` | `5678` | `laxmi` | Secondary shop with distinct suppliers (Kisan Agro, Vikas Provisions) |
+
+### Setting Up Demo Accounts
+To seed or refresh demo shops, run:
+```bash
+python scripts/create_demo_shops.py
+```
+*(Idempotent: safe to run multiple times without duplicating data).*
+
+### 🎬 Pitch Demo Walkthrough Order
+1. **Log in as Raju** (`9000000001` / `1234`):
+   - Show Home metrics, Deliveries, Promises, Pending list, and History ledger.
+2. **Log out** (tap **Bahar** in top bar).
+3. **Log in as Meena** (`9000000002` / `5678`):
+   - Notice that none of Raju's suppliers or records appear.
+   - Add a delivery discrepancy by voice or manual entry.
+4. **Log out and log back in as Raju**:
+   - Verify that Meena's new record is not visible, demonstrating multi-tenant isolation.
+
+---
+
 ## 🔄 How to Reset Demo Data
 
 To return the database to the clean initial demo story (4 suppliers, 5 products, 7 initial timeline records):
@@ -127,6 +155,11 @@ Run the automated test suite and accuracy benchmarks:
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/health` | System health check (`{"status": "ok"}`) |
+| `POST` | `/api/auth/signup` | Register new shop with phone and 4-digit PIN |
+| `POST` | `/api/auth/login` | Login with 10-digit phone and PIN (rate limited to 5 attempts) |
+| `POST` | `/api/auth/logout` | Terminate session and purge client cache |
+| `POST` | `/api/auth/reset-pin` | Reset PIN using phone + recovery word |
+| `GET` | `/api/auth/me` | Current authenticated user profile |
 | `POST` | `/api/transcribe` | Transcribe voice audio to text using Whisper |
 | `POST` | `/api/extract` | Extract structured delivery/promise records with readback text |
 | `POST` | `/api/query` | Natural Hinglish voice query assistant for pending items |
@@ -134,8 +167,11 @@ Run the automated test suite and accuracy benchmarks:
 | `GET` | `/api/timeline/{id}` | Combined chronological timeline of deliveries and promises |
 | `GET` | `/api/pending` | Query open unresolved records with supplier & type filters |
 | `PATCH` | `/api/records/{id}/status` | Update record status (`RESOLVED`, `FULFILLED`) |
+| `POST` | `/api/purchases` | Record supplier purchase transaction (manual, voice, or Excel) |
+| `GET` | `/api/purchases` | Filter purchases by date range or supplier |
+| `GET` | `/api/activity` | Shop audit trail with ready-made Hinglish sentences |
 | `POST` | `/api/photos` | Upload bill / damaged stock photo to Supabase storage |
-| `POST` | `/api/demo/reset` | Restore demo data to clean 7-record baseline |
+| `POST` | `/api/demo/reset` | Restore demo data for current logged-in shop |
 
 ---
 
