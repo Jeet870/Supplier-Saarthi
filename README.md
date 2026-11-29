@@ -65,7 +65,17 @@ To return the database to the clean initial demo story (4 suppliers, 5 products,
 
 ---
 
-## 💻 Fresh Clone Setup (Run on Your Computer)
+## 🐳 Quick Start with Docker Compose (Recommended)
+
+Start the entire app on `http://localhost:8000` with a single command:
+```bash
+docker compose up --build
+```
+*(Optional: copy `.env.example` to `.env` and fill in your keys first to connect live Groq Whisper/LLM and Supabase. Without `.env`, the server still starts cleanly on port `8000` and `/health` returns `{"status": "ok"}`.)*
+
+---
+
+## 💻 Fresh Clone Setup (Run Locally Without Docker)
 
 Follow these steps from a fresh clone to run Supplier Saarthi locally:
 
@@ -106,13 +116,34 @@ Fill in your API credentials in `.env`:
 GROQ_API_KEY=gsk_your_groq_api_key_here
 GROQ_MODEL=openai/gpt-oss-120b
 SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_KEY=your_supabase_service_role_key
+SESSION_SECRET=change-me-to-a-long-random-secret
+COOKIE_SECURE=false
+DEMO_FALLBACK=0
 ```
 
+| Variable | Required | Description |
+| :--- | :--- | :--- |
+| `GROQ_API_KEY` | Yes (for voice) | Groq API key for Whisper STT (`/api/transcribe`) and LLM extraction (`/api/extract`, `/api/query`) |
+| `GROQ_MODEL` | No | Groq model ID (defaults to `openai/gpt-oss-120b`) |
+| `SUPABASE_URL` | Yes (for DB) | Your Supabase project URL |
+| `SUPABASE_ANON_KEY` | No | Supabase project anon/public key |
+| `SUPABASE_SERVICE_KEY` | Yes (for DB) | Supabase `service_role` key (used server-side in `app/db.py`) |
+| `SESSION_SECRET` | Yes (prod) | Secret key used to sign 30-day session cookies |
+| `COOKIE_SECURE` | No | Set `true` behind HTTPS in production (defaults to `false` for localhost) |
+| `DEMO_FALLBACK` | No | Set `1` to show sample fallback data if database is unreachable (defaults to `0`) |
+
 ### 6. Initialize Database (If Using Fresh Supabase Instance)
-Open the Supabase SQL Editor and execute:
-1. `db/schema.sql` (Tables, Foreign Keys, RLS rules)
-2. `db/seed.sql` (Seed suppliers, products, and initial demo records)
+Open the Supabase SQL Editor and execute in order:
+1. `db/schema.sql` (Base tables, foreign keys, RLS rules)
+2. `db/seed.sql` (Starter suppliers, products, and demo records)
+3. `db/phase2.sql` (Multi-tenancy `shops`, `users`, `purchases`, `activity_log`, and `shop_id` columns)
+
+Then seed the demo shop logins:
+```bash
+python scripts/create_demo_shops.py
+```
 
 ### 7. Run the Application
 ```bash

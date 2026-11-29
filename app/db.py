@@ -291,8 +291,11 @@ def add_product(
 
 
 def copy_starter_products(new_shop_id: int) -> int:
-    """Copy starter products from shop 1 into a newly created shop."""
+    """Copy starter products from shop 1 into a newly created shop (idempotent)."""
     client = get_supabase_client()
+    existing_rows = client.table("products").select("name").eq("shop_id", new_shop_id).execute().data or []
+    existing_names = {r["name"] for r in existing_rows}
+
     base_products = client.table("products").select("name, aliases, default_unit").eq("shop_id", 1).execute().data or []
     if not base_products:
         base_products = [
@@ -311,7 +314,10 @@ def copy_starter_products(new_shop_id: int) -> int:
             "default_unit": p.get("default_unit"),
         }
         for p in base_products
+        if p["name"] not in existing_names
     ]
+    if not new_items:
+        return 0
     resp = client.table("products").insert(new_items).execute()
     return len(resp.data or [])
 

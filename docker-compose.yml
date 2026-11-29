@@ -1,0 +1,18 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: supplier-saarthi
+    ports:
+      - "8000:8000"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+      SESSION_SECRET: ${SESSION_SECRET:-saarthi_session_secret_change_me}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DEMO_FALLBACK: ${DEMO_FALLBACK:-1}
+    restart: unless-stopped
