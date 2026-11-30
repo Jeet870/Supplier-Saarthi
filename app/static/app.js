@@ -201,7 +201,7 @@
         onError('Recorder error: ' + (e.error ? e.error.message : 'Unknown error'));
       };
 
-      State.recorder.start();
+      State.recorder.start(250);
       State.isRecording = true;
       startTimer(timerEl);
       if (onStart) onStart();
@@ -229,11 +229,12 @@
   // ==========================================
   async function apiTranscribe(audioBlob) {
     const formData = new FormData();
-    const ext = State.selectedMimeType.includes('ogg')
+    const mime = (State.selectedMimeType || audioBlob.type || '').toLowerCase();
+    const ext = mime.includes('ogg')
       ? '.ogg'
-      : State.selectedMimeType.includes('mp4')
+      : mime.includes('mp4')
       ? '.m4a'
-      : State.selectedMimeType.includes('wav')
+      : mime.includes('wav')
       ? '.wav'
       : '.webm';
 
@@ -394,19 +395,24 @@
   const FlowVoice = {
     busy: false,
     cancelled: false,
+    stoppedByUser: false,
     _ok: null,
     _checkedAt: 0,
 
     async isAvailable() {
       if (this._ok !== null && Date.now() - this._checkedAt < 15000) return this._ok;
       try {
-        const r = await fetch(FLOW_HELPER + '/ping', { signal: AbortSignal.timeout(800) });
+        const r = await fetch(FLOW_HELPER + '/ping', { signal: AbortSignal.timeout(250) });
         this._ok = r.ok;
       } catch (e) {
         this._ok = false;
       }
       this._checkedAt = Date.now();
       return this._ok;
+    },
+
+    stop() {
+      if (this.busy) this.stoppedByUser = true;
     },
 
     cancel() {
@@ -424,6 +430,7 @@
       const noSpeechMs = opts.noSpeechMs || FLOW_NO_SPEECH_MS;
       this.busy = true;
       this.cancelled = false;
+      this.stoppedByUser = false;
 
       inputEl.value = '';
       inputEl.focus();
@@ -465,7 +472,7 @@
         const startedAt = performance.now();
         let heard = false;
         let lastVoice = startedAt;
-        while (!this.cancelled) {
+        while (!this.cancelled && !this.stoppedByUser) {
           await sleep(50);
           const now = performance.now();
           if (level() > threshold) { heard = true; lastVoice = now; }
@@ -477,7 +484,7 @@
         // 3) Stop Flow. It now types the text into the box.
         await this._post('/stop');
         flowStarted = false;
-        if (this.cancelled || !heard) return '';
+        if (this.cancelled || (!heard && !this.stoppedByUser)) return '';
         if (opts.onProcessing) opts.onProcessing();
 
         // 4) Wait for the text to arrive and settle.
@@ -550,7 +557,7 @@
     const text = cleanDictation(heard);
     if (!text) {
       if (micStatus) micStatus.innerText = idleText || 'Tap karein aur bolna shuru karein';
-      if (transcriptBox && !FlowVoice.cancelled)
+      if (transcriptBox)
         transcriptBox.innerHTML = '<span style="color:var(--danger); font-weight:600;">Kuch sunai nahi diya. Dobara tap karein.</span>';
       return;
     }
@@ -558,24 +565,69 @@
     textFallback.value = text;
     if (transcriptBox) transcriptBox.innerText = `"${text}"`;
     if (micStatus) micStatus.innerText = '⏳ Samajh raha hoon...';
+    showBookLoader(container, 'Samajh raha hoon...');
+    const loaderStartedAt = Date.now();
     try {
       const extracted = await apiExtract(text, kind);
+      await waitMinLoader(loaderStartedAt);
       if (micStatus) micStatus.innerText = '✅ Samajh gaya! Neeche confirm karein.';
       renderConfirmationCard(container, extracted);
       container.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
+      hideBookLoader(container);
       if (micStatus) micStatus.innerText = idleText || 'Tap karein aur bolna shuru karein';
       if (transcriptBox)
         transcriptBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">Error: ${escapeHtml(err.message)}</span>`;
     }
   }
 
+  function buildBookLoaderHtml(message, small) {
+    const wrapCls = small ? 'saarthi-book-loader-wrap saarthi-book-loader-wrap--sm' : 'saarthi-book-loader-wrap';
+    return `
+      <!-- From Uiverse.io by anand_4957 - https://uiverse.io/anand_4957/hungry-squid-53 | MIT License, Copyright (c) anand_4957 (Anand Kotadiya) -->
+      <div class="box-card" style="text-align: center; padding: ${small ? '12px' : '28px 20px'};">
+        <div class="${wrapCls}" aria-label="Loading">
+          <div class="saarthi-book">
+            <div class="saarthi-book__pg-shadow"></div>
+            <div class="saarthi-book__pg"></div>
+            <div class="saarthi-book__pg saarthi-book__pg--2"></div>
+            <div class="saarthi-book__pg saarthi-book__pg--3"></div>
+            <div class="saarthi-book__pg saarthi-book__pg--4"></div>
+            <div class="saarthi-book__pg saarthi-book__pg--5"></div>
+          </div>
+        </div>
+        <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">${escapeHtml(message || 'Loading...')}</div>
+      </div>
+    `;
+  }
+  window.SaarthiBookLoaderHtml = buildBookLoaderHtml;
+
+  function showBookLoader(container, message) {
+    if (!container) return;
+    container.style.display = 'block';
+    container.innerHTML = buildBookLoaderHtml(message, false);
+  }
+
+  function hideBookLoader(container) {
+    if (!container) return;
+    container.style.display = 'none';
+    container.innerHTML = '';
+  }
+
+  function waitMinLoader(startedAt, minMs = 1000) {
+    const elapsed = Date.now() - startedAt;
+    const remaining = minMs - elapsed;
+    if (remaining <= 0) return Promise.resolve();
+    return new Promise((resolve) => setTimeout(resolve, remaining));
+  }
+  window.SaarthiWaitMinLoader = waitMinLoader;
+
   // One tap on the mic runs Flow when the helper is there. Otherwise the old Whisper mic runs.
   function enableFlowOnMic(micBtn, args) {
     const whisperHandler = micBtn.onclick;
     micBtn.onclick = async function (ev) {
-      if (FlowVoice.busy) {            // tapping again while listening cancels
-        FlowVoice.cancel();
+      if (FlowVoice.busy) {            // tapping again while listening stops and transcribes
+        FlowVoice.stop();
         return;
       }
       if (!State.isRecording && (await FlowVoice.isAvailable())) {
@@ -1283,19 +1335,27 @@
             micBtn.classList.remove('recording');
             if (micStatus) micStatus.innerText = '⏳ Transcribing with Whisper...';
             if (transcriptBox) transcriptBox.innerHTML = '<em>Awaaz se text banaya ja raha hai...</em>';
+            showBookLoader(confirmationContainer, 'Awaaz samajh rahe hain...');
+            const loaderStartedAt = Date.now();
 
             try {
               const text = await apiTranscribe(blob);
+              if (!text || !text.trim()) {
+                throw new Error('Awaaz saaf nahi aayi, dobara boliye.');
+              }
               if (transcriptBox) transcriptBox.innerText = `"${text}"`;
               if (textFallback) textFallback.value = text;
               if (micStatus) micStatus.innerText = '⏳ Extracting delivery details...';
+              showBookLoader(confirmationContainer, 'Delivery details nikal rahe hain...');
 
               const extracted = await apiExtract(text, 'delivery');
+              await waitMinLoader(loaderStartedAt);
               if (micStatus) micStatus.innerText = '✅ Extracted! Neeche confirm karein.';
 
               renderConfirmationCard(confirmationContainer, extracted);
               confirmationContainer.scrollIntoView({ behavior: 'smooth' });
             } catch (err) {
+              hideBookLoader(confirmationContainer);
               if (micStatus) micStatus.innerText = 'Tap karein aur bolna shuru karein';
               if (transcriptBox) {
                 transcriptBox.innerHTML = `
@@ -1312,6 +1372,9 @@
           function onError(errMsg) {
             micBtn.classList.remove('recording');
             if (micStatus) micStatus.innerText = 'Tap karein aur bolna shuru karein';
+            if (transcriptBox) {
+              transcriptBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">❌ ${escapeHtml(errMsg)}</span>`;
+            }
             alert('Mic Error: ' + errMsg);
           },
           recordingTimer
@@ -1331,11 +1394,15 @@
         }
         btnExtractText.disabled = true;
         btnExtractText.innerText = '⏳ Processing...';
+        showBookLoader(confirmationContainer, 'Delivery details nikal rahe hain...');
+        const loaderStartedAt = Date.now();
         try {
           const extracted = await apiExtract(text, 'delivery');
+          await waitMinLoader(loaderStartedAt);
           renderConfirmationCard(confirmationContainer, extracted);
           confirmationContainer.scrollIntoView({ behavior: 'smooth' });
         } catch (err) {
+          hideBookLoader(confirmationContainer);
           alert('Extraction error: ' + err.message);
         } finally {
           btnExtractText.disabled = false;
@@ -1372,19 +1439,27 @@
           async function onStop(blob) {
             micBtn.classList.remove('recording');
             if (micStatus) micStatus.innerText = '⏳ Transcribing with Whisper...';
+            showBookLoader(confirmationContainer, 'Awaaz samajh rahe hain...');
+            const loaderStartedAt = Date.now();
 
             try {
               const text = await apiTranscribe(blob);
+              if (!text || !text.trim()) {
+                throw new Error('Awaaz saaf nahi aayi, dobara boliye.');
+              }
               if (transcriptBox) transcriptBox.innerText = `"${text}"`;
               if (textFallback) textFallback.value = text;
               if (micStatus) micStatus.innerText = '⏳ Extracting promise details...';
+              showBookLoader(confirmationContainer, 'Wada samajh rahe hain...');
 
               const extracted = await apiExtract(text, 'promise');
+              await waitMinLoader(loaderStartedAt);
               if (micStatus) micStatus.innerText = '✅ Wada record ho gaya! Neeche confirm karein.';
 
               renderConfirmationCard(confirmationContainer, extracted);
               confirmationContainer.scrollIntoView({ behavior: 'smooth' });
             } catch (err) {
+              hideBookLoader(confirmationContainer);
               if (micStatus) micStatus.innerText = 'Wada bolne ke liye tap karein';
               if (transcriptBox) {
                 transcriptBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">Error: ${escapeHtml(
@@ -1395,6 +1470,9 @@
           },
           function onError(errMsg) {
             micBtn.classList.remove('recording');
+            if (transcriptBox) {
+              transcriptBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">❌ ${escapeHtml(errMsg)}</span>`;
+            }
             alert('Mic Error: ' + errMsg);
           },
           recordingTimer
@@ -1410,11 +1488,15 @@
         const text = textFallback.value.trim();
         if (!text) return;
         btnExtractText.disabled = true;
+        showBookLoader(confirmationContainer, 'Wada samajh rahe hain...');
+        const loaderStartedAt = Date.now();
         try {
           const extracted = await apiExtract(text, 'promise');
+          await waitMinLoader(loaderStartedAt);
           renderConfirmationCard(confirmationContainer, extracted);
           confirmationContainer.scrollIntoView({ behavior: 'smooth' });
         } catch (err) {
+          hideBookLoader(confirmationContainer);
           alert('Extraction error: ' + err.message);
         } finally {
           btnExtractText.disabled = false;

@@ -6,61 +6,124 @@
   <title>{% block title %}Supplier Saarthi | Login{% endblock %}</title>
   
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#a34824">
   <meta name="mobile-web-app-capable" content="yes">
   
   <link rel="stylesheet" href="/static/css/style.css">
   <link rel="icon" type="image/svg+xml" href="/static/img/icon.svg">
   <style>
+    body.auth-notebook-body {
+      background-color: #f4e8d1;
+      background-image:
+        repeating-linear-gradient(
+          transparent,
+          transparent 31px,
+          rgba(139, 94, 52, 0.085) 31px,
+          rgba(139, 94, 52, 0.085) 32px
+        );
+      min-height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-start;
+    }
+    .auth-notebook-shell {
+      display: flex;
+      width: 100%;
+      min-height: 100dvh;
+      align-items: stretch;
+      box-shadow: inset 0 0 36px rgba(139, 94, 52, 0.14);
+    }
+    .auth-main-pane {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 24px 28px;
+      position: relative;
+    }
+    .auth-main-pane::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 14px;
+      width: 5px;
+      pointer-events: none;
+      border-left: 1.5px solid rgba(163, 72, 36, 0.28);
+      border-right: 1px solid rgba(163, 72, 36, 0.16);
+    }
     .auth-container {
-      max-width: 440px;
-      margin: 2rem auto;
-      padding: 1.5rem;
-      background: #ffffff;
-      border-radius: 16px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 2rem 1.75rem;
+      background-color: #fcf6e8;
+      border: 1.5px solid #cbb38d;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(51, 32, 18, 0.12);
+      position: relative;
+    }
+    @media (max-width: 480px) {
+      .auth-main-pane {
+        padding: 16px 12px 16px 20px;
+      }
+      .auth-main-pane::before {
+        left: 8px;
+        width: 4px;
+      }
+      .auth-container {
+        padding: 1.5rem 1.15rem;
+      }
     }
     .auth-brand {
       text-align: center;
-      margin-bottom: 2rem;
+      margin-bottom: 1.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1.5px dashed #cbb38d;
     }
     .auth-brand-icon {
-      font-size: 3rem;
-      margin-bottom: 0.5rem;
+      font-size: 2.75rem;
+      margin-bottom: 0.4rem;
     }
     .auth-brand h1 {
-      font-size: 1.75rem;
-      color: #1e293b;
+      font-size: 1.85rem;
+      color: #332012;
       margin: 0;
+      font-weight: 800;
     }
     .auth-brand p {
-      color: #64748b;
+      color: #735740;
       font-size: 1rem;
       margin-top: 0.25rem;
     }
     .auth-form-group {
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.2rem;
     }
     .auth-form-group label {
       display: block;
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 0.5rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #422e1f;
+      margin-bottom: 0.45rem;
     }
     .auth-input {
       width: 100%;
       height: 56px;
       padding: 0 1rem;
-      font-size: 1.25rem;
-      border: 2px solid #cbd5e1;
+      font-size: 1.15rem;
+      background: #fcf8ee;
+      color: #332012;
+      border: 2px solid #cbb38d;
       border-radius: 12px;
       outline: none;
       box-sizing: border-box;
       transition: border-color 0.2s;
     }
     .auth-input:focus {
-      border-color: #2563eb;
+      border-color: #a34824;
     }
     .pin-input-wrap {
       position: relative;
@@ -70,36 +133,37 @@
       right: 12px;
       top: 50%;
       transform: translateY(-50%);
-      background: none;
-      border: none;
-      font-size: 0.95rem;
-      color: #2563eb;
-      font-weight: 600;
+      background: #efe0c1;
+      border: 1px solid #cbb38d;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #a34824;
+      font-weight: 700;
       cursor: pointer;
       padding: 6px 10px;
     }
     .auth-btn-primary {
       width: 100%;
       height: 56px;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 700;
-      color: #ffffff;
-      background: #16a34a;
-      border: none;
+      color: #fcf6e8;
+      background: #a34824;
+      border: 1px solid #6f2b11;
       border-radius: 12px;
       cursor: pointer;
       margin-top: 1rem;
-      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+      box-shadow: 0 4px 12px rgba(111, 43, 17, 0.28);
       transition: background 0.2s;
     }
-    .auth-btn-primary:active {
-      background: #15803d;
+    .auth-btn-primary:hover {
+      background: #873819;
     }
     .auth-error-msg {
-      color: #dc2626;
+      color: #b23426;
       font-size: 0.95rem;
       margin-top: 0.4rem;
-      font-weight: 500;
+      font-weight: 600;
       display: none;
     }
     .auth-links {
@@ -108,9 +172,9 @@
       font-size: 1rem;
     }
     .auth-links a {
-      color: #2563eb;
+      color: #a34824;
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 700;
       display: inline-block;
       margin: 0.4rem 0.6rem;
     }
@@ -120,14 +184,19 @@
   </style>
   {% block extra_head %}{% endblock %}
 </head>
-<body style="background-color: #f8fafc;">
-  <div class="auth-container">
-    <div class="auth-brand">
-      <div class="auth-brand-icon">🤝</div>
-      <h1>Supplier Saarthi</h1>
-      <p>Delivery check. Promise yaad. Paisa bachao.</p>
+<body class="auth-notebook-body">
+  <div class="auth-notebook-shell">
+    <div class="notebook-binding" aria-hidden="true"></div>
+    <div class="auth-main-pane">
+      <div class="auth-container">
+        <div class="auth-brand">
+          <div class="auth-brand-icon">📖</div>
+          <h1>Supplier Saarthi</h1>
+          <p>Delivery check. Promise yaad. Paisa bachao.</p>
+        </div>
+        {% block content %}{% endblock %}
+      </div>
     </div>
-    {% block content %}{% endblock %}
   </div>
 
   <script src="/static/auth.js"></script>

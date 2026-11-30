@@ -18,14 +18,15 @@
 </div>
 
 <!-- Task 4C-4: Voice Question Station (/api/query) -->
-<div class="box-card" style="background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); border: 1.5px solid #bfdbfe; margin-bottom: 16px; padding: 14px;">
+<div class="box-card" style="background: linear-gradient(135deg, #fcf6e8 0%, #f4e8d1 100%); border: 1.5px solid #cbb38d; margin-bottom: 16px; padding: 14px;">
   <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-    <div style="font-size: 14px; font-weight: 800; color: #1e40af; display: flex; align-items: center; gap: 6px;">
+    <div style="font-size: 14px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 6px;">
       <span>🎙️</span>
       <span>Bol Kar Sawal Poochhein</span>
     </div>
-    <span style="font-size: 11px; font-weight: 600; background: #dbeafe; color: #1d4ed8; padding: 2px 8px; border-radius: 9999px;">
-      AI Voice Query
+    <span class="saarthi-status saarthi-status--warning">
+      <span class="saarthi-status-dot"></span>
+      <span>AI Voice Query</span>
     </span>
   </div>
 
@@ -250,9 +251,14 @@ async function submitVoiceQuery() {
   const answerEl = document.getElementById('voice-query-answer-text');
 
   if (btn) btn.disabled = true;
-  if (answerEl) answerEl.textContent = 'Soch raha hoon... ⏳';
+  if (answerEl) {
+    answerEl.innerHTML = window.SaarthiBookLoaderHtml
+      ? window.SaarthiBookLoaderHtml('Soch raha hoon...', true)
+      : 'Soch raha hoon... ⏳';
+  }
   if (resBox) resBox.style.display = 'block';
 
+  const loaderStartedAt = Date.now();
   try {
     const resp = await fetch('/api/query', {
       method: 'POST',
@@ -260,6 +266,7 @@ async function submitVoiceQuery() {
       body: JSON.stringify({ text })
     });
     const data = await resp.json();
+    if (window.SaarthiWaitMinLoader) await window.SaarthiWaitMinLoader(loaderStartedAt, 1000);
     currentSpeechAnswer = data.answer_text || 'Koi javab nahi mila.';
     if (answerEl) {
       answerEl.textContent = currentSpeechAnswer;
@@ -301,57 +308,52 @@ function speakCurrentAnswer() {
   window.speechSynthesis.speak(utterance);
 }
 
-// Mic toggle using Web Speech API or Audio Recording
-let recognitionInstance = null;
+// Mic toggle: uses Groq Whisper via MediaRecorder (works reliably in all browsers)
+let pendingWhisperRecording = false;
 function toggleVoiceQuery() {
   const micBtn = document.getElementById('pending-mic-btn');
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const input = document.getElementById('pending-query-input');
 
-  if (SpeechRecognition) {
-    if (recognitionInstance) {
-      recognitionInstance.stop();
-      recognitionInstance = null;
-      if (micBtn) micBtn.style.background = 'var(--primary)';
+  if (window.SaarthiApp && window.SaarthiApp.startRecording) {
+    if (pendingWhisperRecording) {
+      window.SaarthiApp.stopRecording();
       return;
     }
+    pendingWhisperRecording = true;
+    window.SaarthiApp.startRecording(
+      function onStart() {
+        if (micBtn) micBtn.style.background = '#dc2626';
+        if (input) input.placeholder = '🔴 Sun raha hoon... stop karne ke liye dubara tap karein';
+      },
+      async function onStop(blob) {
+        pendingWhisperRecording = false;
+        if (micBtn) micBtn.style.background = 'var(--primary)';
+        if (input) input.placeholder = '⏳ Awaaz samajh rahe hain...';
+        try {
+          const text = await window.SaarthiApp.apiTranscribe(blob);
+          if (text && input) {
+            input.value = text;
+            submitVoiceQuery();
+          }
+        } catch (err) {
+          alert('Voice error: ' + err.message);
+        } finally {
+          if (input) input.placeholder = 'Jaise: Sharma ka kya pending hai?';
+        }
+      },
+      function onError(errMsg) {
+        pendingWhisperRecording = false;
+        if (micBtn) micBtn.style.background = 'var(--primary)';
+        alert('Mic error: ' + errMsg);
+      }
+    );
+    return;
+  }
 
-    recognitionInstance = new SpeechRecognition();
-    recognitionInstance.lang = 'hi-IN';
-    recognitionInstance.continuous = false;
-    recognitionInstance.interimResults = false;
-
-    if (micBtn) {
-      micBtn.style.background = '#dc2626';
-    }
-
-    recognitionInstance.onresult = function (event) {
-      const transcript = event.results[0][0].transcript;
-      const input = document.getElementById('pending-query-input');
-      if (input) input.value = transcript;
-      if (micBtn) micBtn.style.background = 'var(--primary)';
-      recognitionInstance = null;
-      submitVoiceQuery();
-    };
-
-    recognitionInstance.onerror = function () {
-      if (micBtn) micBtn.style.background = 'var(--primary)';
-      recognitionInstance = null;
-    };
-
-    recognitionInstance.onend = function () {
-      if (micBtn) micBtn.style.background = 'var(--primary)';
-      recognitionInstance = null;
-    };
-
-    recognitionInstance.start();
-  } else {
-    // Fallback: prompt for text if SpeechRecognition not supported in browser
-    const question = prompt('Apna sawal likhein (Jaise: Sharma Distributors ka kya pending hai?):');
-    if (question) {
-      const input = document.getElementById('pending-query-input');
-      if (input) input.value = question;
-      submitVoiceQuery();
-    }
+  const question = prompt('Apna sawal likhein (Jaise: Sharma Distributors ka kya pending hai?):');
+  if (question) {
+    if (input) input.value = question;
+    submitVoiceQuery();
   }
 }
 </script>

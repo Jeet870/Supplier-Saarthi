@@ -3,19 +3,19 @@
 {% block title %}History | Supplier Saarthi{% endblock %}
 
 {% block content %}
-<div class="history-container" style="max-width: 680px; margin: 0 auto; padding-bottom: 24px;">
+<div class="history-container" style="width: 100%; padding-bottom: 24px;">
 
   <!-- Summary Strip -->
   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-    <div class="box-card" style="padding: 16px; border-left: 4px solid var(--primary); background: #f8fafc;">
-      <div style="font-size: 13px; font-weight: 600; color: var(--text-muted);">Is Mahine Ki Kharidari</div>
-      <div style="font-size: 22px; font-weight: 800; color: var(--text-main); margin-top: 4px;">
+    <div class="box-card" style="padding: 16px; border-left: 4px solid var(--success); background: #fcf6e8;">
+      <div style="font-size: 13px; font-weight: 700; color: var(--text-muted);">Is Mahine Ki Kharidari</div>
+      <div style="font-size: 22px; font-weight: 800; color: var(--success); margin-top: 4px; font-variant-numeric: tabular-nums;">
         Rs {{ "{:,.0f}".format(month_total|default(0)) }}
       </div>
     </div>
-    <div class="box-card" style="padding: 16px; border-left: 4px solid #dc2626; background: #fff5f5;">
-      <div style="font-size: 13px; font-weight: 600; color: #991b1b;">Baaki (Unpaid) Rashi</div>
-      <div style="font-size: 22px; font-weight: 800; color: #dc2626; margin-top: 4px;">
+    <div class="box-card" style="padding: 16px; border-left: 4px solid var(--danger); background: #fbe3df;">
+      <div style="font-size: 13px; font-weight: 700; color: var(--danger-hover);">Baaki (Unpaid) Rashi</div>
+      <div style="font-size: 22px; font-weight: 800; color: var(--danger); margin-top: 4px; font-variant-numeric: tabular-nums;">
         Rs {{ "{:,.0f}".format(unpaid_total|default(0)) }}
       </div>
     </div>

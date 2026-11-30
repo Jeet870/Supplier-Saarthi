@@ -23,7 +23,7 @@
     <!-- Professional SaaS Header -->
     <header class="header-bar">
       <a href="/" class="brand-group">
-        <div class="brand-badge-icon">🤝</div>
+        <div class="brand-badge-icon">📖</div>
         <div class="brand-text-col">
           <div class="brand-heading">
             Supplier Saarthi
@@ -33,34 +33,56 @@
         </div>
       </a>
 
-      <!-- Desktop Nav Links -->
-      <nav class="desktop-nav">
-        <a href="/" class="nav-link {% if active_page == 'home' %}active{% endif %}">Dashboard</a>
-        <a href="/delivery" class="nav-link {% if active_page == 'delivery' %}active{% endif %}">Delivery Check</a>
-        <a href="/promise" class="nav-link {% if active_page == 'promise' %}active{% endif %}">Promise Note</a>
-        <a href="/pending" class="nav-link {% if active_page == 'pending' %}active{% endif %}">Pending</a>
-        <a href="/suppliers" class="nav-link {% if active_page == 'suppliers' %}active{% endif %}">Suppliers</a>
-      </nav>
-
-      <!-- Live Connection Pill & Shop User -->
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <!-- Live Connection Pill, Shop User & Hindi/English Lever Switch -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end;">
         <div class="connection-status-pill" id="global-status-pill">
           <span class="status-dot-pulse"></span>
           <span id="global-status-text">Online</span>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <span id="header-shop-name" style="font-weight: 600; font-size: 0.95rem; color: #1e293b;">{{ shop_name or 'Demo Kirana' }}</span>
-          <button type="button" onclick="saarthiLogout()" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600; color: #dc2626; cursor: pointer;">
+          <span id="header-shop-name" style="font-weight: 700; font-size: 0.95rem; color: #332012;">{{ shop_name or 'Demo Kirana' }}</span>
+          <button type="button" onclick="saarthiLogout()" style="background: #fcf6e8; border: 1px solid #cbb38d; border-radius: 8px; padding: 4px 10px; font-size: 0.85rem; font-weight: 700; color: #b23426; cursor: pointer;">
             Bahar
           </button>
+        </div>
+        <!-- From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/brave-firefox-90 | MIT License, Copyright (c) njesenberger (Nicolas Jesenberger) -->
+        <div class="saarthi-lang-switch-bar" title="Switch language: English / हिन्दी">
+          <span id="saarthi-lang-en" class="saarthi-lang-label active">EN</span>
+          <div class="saarthi-lang-toggle">
+            <input id="saarthi-lang-switch" class="saarthi-lang-input" type="checkbox" aria-label="Toggle Hindi or English language">
+            <div class="saarthi-lang-handle-wrapper">
+              <div class="saarthi-lang-handle">
+                <div class="saarthi-lang-handle-knob"></div>
+                <div class="saarthi-lang-handle-bar-wrapper">
+                  <div class="saarthi-lang-handle-bar"></div>
+                </div>
+              </div>
+            </div>
+            <div class="saarthi-lang-base">
+              <div class="saarthi-lang-base-inside"></div>
+            </div>
+          </div>
+          <span id="saarthi-lang-hi" class="saarthi-lang-label">हिन्दी</span>
         </div>
       </div>
     </header>
 
-    <!-- Main Content Area -->
-    <main class="content-area">
-      {% block content %}{% endblock %}
-    </main>
+    <!-- Full-Viewport Notebook Body: Spiral Binding + Sidebar + Main Content -->
+    <div class="app-body-grid">
+      <div class="notebook-binding" aria-hidden="true"></div>
+      <aside class="sidebar-nav" aria-label="Main Navigation">
+        <a href="/" class="sidebar-link {% if active_page == 'home' %}active{% endif %}"><span>🏠</span><span>Dashboard</span></a>
+        <a href="/delivery" class="sidebar-link {% if active_page == 'delivery' %}active{% endif %}"><span>🚚</span><span>Delivery Check</span></a>
+        <a href="/promise" class="sidebar-link {% if active_page == 'promise' %}active{% endif %}"><span>🤝</span><span>Promise Note</span></a>
+        <a href="/pending" class="sidebar-link {% if active_page == 'pending' %}active{% endif %}"><span>⏳</span><span>Pending</span></a>
+        <a href="/suppliers" class="sidebar-link {% if active_page == 'suppliers' %}active{% endif %}"><span>🏪</span><span>Suppliers</span></a>
+        <a href="/history" class="sidebar-link {% if active_page == 'history' %}active{% endif %}"><span>📜</span><span>History</span></a>
+      </aside>
+
+      <main class="content-area">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
 
     <!-- Mobile Sticky Bottom Navigation (< 680px) -->
     <nav class="mobile-nav-bar">
@@ -89,6 +111,7 @@
   
   <!-- Client JavaScript Application Bundle -->
   <script src="/static/auth.js"></script>
+  <script src="/static/i18n.js"></script>
   <script src="/static/app.js"></script>
   <script>
     // Register Service Worker for offline operation & Add to Home Screen (Task 5C-1)

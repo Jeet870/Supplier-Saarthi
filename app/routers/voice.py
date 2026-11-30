@@ -27,16 +27,27 @@ def _error(message: str, status_code: int = 400) -> JSONResponse:
 
 # ======================= POST /api/transcribe =======================
 
-# whisper-large-v3 is the most accurate for Hindi. If it feels slow, try "whisper-large-v3-turbo".
+# whisper-large-v3 is the most accurate for Hindi/Hinglish.
 WHISPER_MODEL = "whisper-large-v3"
-# None = let Whisper detect the language (good for Hinglish).
-WHISPER_LANGUAGE = None
+# Pass Hindi language hint so short Hinglish clips aren't misdetected as Urdu/Arabic/Malay.
+WHISPER_LANGUAGE = "hi"
 # A short example in the style we want back: Roman letters, Hinglish, our shop words.
 STYLE_HINT = (
     "Sharma ji ka Maggi 5 carton mangaya tha, sirf 4 aaye. "
     "Surf Excel, Tata Salt, Parle-G, Aashirvaad atta, carton, packet, kg, Gupta Wholesale."
 )
 MAX_BYTES = 24 * 1024 * 1024  # Groq's free tier accepts files up to 25 MB
+
+# Known Whisper silence/noise hallucinations to reject cleanly
+_WHISPER_NOISE_PHRASES = {
+    "thank you",
+    "thank you.",
+    "thanks for watching",
+    "thanks for watching.",
+    "you",
+    ".",
+    "...",
+}
 
 # Groq decides the audio format from the file name, so make sure it ends in a known type.
 KNOWN_EXTENSIONS = (".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".opus", ".wav", ".webm")
@@ -92,7 +103,11 @@ def transcribe(audio: UploadFile = File(...)):
     except Exception as e:
         return _error(f"Transcription failed: {e}", 502)
 
-    return {"text": (result.text or "").strip()}
+    text = (result.text or "").strip()
+    if not text or text.lower() in _WHISPER_NOISE_PHRASES:
+        return _error("Awaaz saaf nahi aayi, dobara boliye.", 400)
+
+    return {"text": text}
 
 
 # ======================= POST /api/extract =======================

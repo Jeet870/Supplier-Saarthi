@@ -108,11 +108,19 @@ async function loadActivity(append = true) {
   const emptyEl = document.getElementById('activity-empty');
 
   if (loadMoreBtn) loadMoreBtn.textContent = 'Load ho raha hai...';
+  if (!append && listEl && window.SaarthiBookLoaderHtml) {
+    listEl.innerHTML = window.SaarthiBookLoaderHtml('Gatividhi load ho rahi hai...', false);
+  }
 
+  const loaderStartedAt = Date.now();
   try {
     const res = await fetch(`/api/activity?limit=${ACTIVITY_LIMIT}&offset=${activityOffset}`);
     const data = await res.json();
     if (!res.ok) return;
+
+    if (!append && window.SaarthiWaitMinLoader) {
+      await window.SaarthiWaitMinLoader(loaderStartedAt, 1000);
+    }
 
     if (!append) {
       listEl.innerHTML = '';
@@ -125,24 +133,26 @@ async function loadActivity(append = true) {
     }
 
     if (emptyEl) emptyEl.style.display = 'none';
+    listEl.classList.add('saarthi-timeline');
 
-    data.forEach((item) => {
+    data.forEach((item, idx) => {
       const card = document.createElement('div');
-      card.className = 'box-card';
-      card.style.padding = '14px 16px';
-      card.style.marginBottom = '10px';
-      card.style.display = 'flex';
-      card.style.justifyContent = 'space-between';
-      card.style.alignItems = 'center';
-      card.style.borderLeft = '4px solid var(--primary)';
+      card.className = 'saarthi-timeline-item';
+      const indCls = idx === 0 && activityOffset === 0
+        ? 'saarthi-timeline-indicator saarthi-timeline-indicator--current'
+        : 'saarthi-timeline-indicator saarthi-timeline-indicator--completed';
 
       card.innerHTML = `
-        <div>
-          <div style="font-size: 15px; font-weight: 600; color: var(--text-main);">${escapeHtml(item.sentence)}</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Action: ${escapeHtml(item.action)}</div>
-        </div>
-        <div style="font-size: 12px; font-weight: 600; color: #64748b; white-space: nowrap; margin-left: 12px;">
-          ${escapeHtml(item.time_str || '')}
+        <div class="saarthi-timeline-separator"></div>
+        <div class="${indCls}">•</div>
+        <div class="box-card" style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">${escapeHtml(item.sentence)}</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">Action: ${escapeHtml(item.action)}</div>
+          </div>
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap; margin-left: 12px;">
+            ${escapeHtml(item.time_str || '')}
+          </div>
         </div>
       `;
       listEl.appendChild(card);

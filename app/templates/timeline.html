@@ -4,10 +4,10 @@
 
 {% block content %}
 <!-- Supplier Header Banner -->
-<div class="box-card" style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); margin-bottom: 16px; padding: 18px;">
+<div class="box-card" style="background: linear-gradient(135deg, #fcf6e8 0%, #f4e8d1 100%); margin-bottom: 16px; padding: 18px;">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
     <div style="display: flex; align-items: center; gap: 12px;">
-      <div style="width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, var(--primary) 0%, #1d4ed8 100%); color: #ffffff; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(37,99,235,0.25);">
+      <div style="width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fcf6e8; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(111,43,17,0.25);">
         {{ supplier_name[:2]|upper }}
       </div>
       <div>
@@ -62,8 +62,8 @@
   </a>
 </div>
 
-<!-- Chronological Timeline List -->
-<div class="timeline-container" id="timeline-list" style="position: relative; padding-left: 20px; border-left: 2px solid #e2e8f0; margin-left: 10px;">
+<!-- Chronological Timeline List (adapted from 21st.dev cubby-ui/timeline) -->
+<div class="timeline-container" id="timeline-list" style="position: relative; padding-left: 20px; border-left: 2px solid #d4bc96; margin-left: 10px;">
   {% for r in records %}
   {% set is_promise = ('PROMISE' in r.record_type|default('')) %}
   <div class="timeline-item timeline-card" id="timeline-record-{{ r.id }}" data-record-type="{% if is_promise %}PROMISE{% else %}DELIVERY{% endif %}" data-record-status="{{ r.status|default('OPEN') }}" style="position: relative; margin-bottom: 20px; transition: all 0.25s ease;">
