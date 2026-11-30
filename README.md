@@ -205,6 +205,12 @@ Run the automated test suite and accuracy benchmarks:
 | `POST` | `/api/demo/reset` | Restore demo data for current logged-in shop |
 
 ---
+API Keys:
+GROQ_API_KEY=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
+GROQ_MODEL=openai/gpt-oss-120b
+SUPABASE_URL=https://axfcndrovcdwnvggzzrb.supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4ZmNuZHJvdmNkd252Z2d6enJiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyNTg1NzksImV4cCI6MjExMDgzNDU3OX0.pZsU7ih4OUr8K50jxqxfcKqb1cIiyI7nQUCqdl9Y1j8
+SUPABASE_SERVICE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4ZmNuZHJvdmNkd252Z2d6enJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTI1ODU3OSwiZXhwIjoyMTEwODM0NTc5fQ.BaJDJbpoy7Ii4P9WILF5G_UMpYQhkEeIG2gYl8zcJU8
 
 ## 🔒 Security & Contribution Rules
 
