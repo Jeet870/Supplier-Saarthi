@@ -3,6 +3,19 @@
  * Owned by Person B. Does not interfere with app.js.
  */
 
+async function parseAuthJson(res) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch (e) {
+    return {
+      error: res.status >= 500
+        ? `Server error (${res.status}). Kripya .env aur Supabase keys check karein.`
+        : `Unexpected server response (${res.status}).`,
+    };
+  }
+}
+
 function togglePinVisibility(inputId, btn) {
   const input = document.getElementById(inputId);
   if (!input) return;
@@ -48,7 +61,7 @@ async function handleLoginSubmit(event) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, pin }),
     });
-    const data = await res.json();
+    const data = await parseAuthJson(res);
     if (!res.ok) {
       errorEl.textContent = data.error || (data.detail && data.detail.error) || 'Login nahi ho paya.';
       errorEl.style.display = 'block';
@@ -101,7 +114,7 @@ async function handleSignupSubmit(event) {
         recovery_word: recoveryWord,
       }),
     });
-    const data = await res.json();
+    const data = await parseAuthJson(res);
     if (!res.ok) {
       errorEl.textContent = data.error || (data.detail && data.detail.error) || 'Dukaan banane mein samasya aayi.';
       errorEl.style.display = 'block';
@@ -147,7 +160,7 @@ async function handleResetPinSubmit(event) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone, recovery_word: recoveryWord, new_pin: newPin }),
     });
-    const data = await res.json();
+    const data = await parseAuthJson(res);
     if (!res.ok) {
       errorEl.textContent = data.error || (data.detail && data.detail.error) || 'PIN reset nahi ho saka.';
       errorEl.style.display = 'block';
@@ -191,7 +204,7 @@ async function handleSetupAddSupplier(event) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, aliases }),
     });
-    const data = await res.json();
+    const data = await parseAuthJson(res);
     if (!res.ok) {
       errorEl.textContent = data.error || (data.detail && data.detail.error) || 'Supplier nahi jod paye.';
       errorEl.style.display = 'block';
