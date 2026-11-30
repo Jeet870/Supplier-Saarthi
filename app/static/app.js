@@ -403,7 +403,12 @@
       if (this._ok !== null && Date.now() - this._checkedAt < 15000) return this._ok;
       try {
         const r = await fetch(FLOW_HELPER + '/ping', { signal: AbortSignal.timeout(250) });
-        this._ok = r.ok;
+        if (!r.ok) {
+          this._ok = false;
+        } else {
+          const data = await r.json();
+          this._ok = Boolean(data && data.ok === true && 'flow_on' in data);
+        }
       } catch (e) {
         this._ok = false;
       }
@@ -441,9 +446,24 @@
       let stream = null;
       let audioCtx = null;
       let flowStarted = false;
+      let backupRecorder = null;
+      const backupChunks = [];
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        try {
+          const mime = getSupportedMimeType();
+          backupRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+          backupRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) backupChunks.push(e.data);
+          };
+          backupRecorder.start(250);
+        } catch (recErr) {
+          backupRecorder = null;
+        }
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 1024;
         audioCtx.createMediaStreamSource(stream).connect(analyser);
@@ -484,27 +504,55 @@
         // 3) Stop Flow. It now types the text into the box.
         await this._post('/stop');
         flowStarted = false;
-        if (this.cancelled || (!heard && !this.stoppedByUser)) return '';
-        if (opts.onProcessing) opts.onProcessing();
+        const stopBackupRecorder = () =>
+          new Promise((resolve) => {
+            if (!backupRecorder || backupRecorder.state === 'inactive') return resolve(null);
+            backupRecorder.onstop = () => {
+              const type = backupChunks[0] ? backupChunks[0].type : 'audio/webm';
+              resolve(new Blob(backupChunks, { type }));
+            };
+            backupRecorder.stop();
+          });
 
-        // 4) Wait for the text to arrive and settle.
-        return await new Promise((resolve) => {
-          let quietTimer = null;
-          let giveUp = null;
-          const finish = () => {
-            clearTimeout(quietTimer);
-            clearTimeout(giveUp);
-            inputEl.removeEventListener('input', onInput);
-            resolve(inputEl.value.trim());
-          };
-          const onInput = () => {
-            clearTimeout(quietTimer);
-            quietTimer = setTimeout(finish, 400);
-          };
-          giveUp = setTimeout(finish, FLOW_PASTE_WAIT_MS);
-          inputEl.addEventListener('input', onInput);
-          if (inputEl.value.trim()) onInput();
-        });
+        if (this.cancelled) {
+          await stopBackupRecorder();
+          return '';
+        }
+
+        let flowText = '';
+        if (heard || this.stoppedByUser) {
+          if (opts.onProcessing) opts.onProcessing();
+          // 4) Wait for the text to arrive and settle.
+          flowText = await new Promise((resolve) => {
+            let quietTimer = null;
+            let giveUp = null;
+            const finish = () => {
+              clearTimeout(quietTimer);
+              clearTimeout(giveUp);
+              inputEl.removeEventListener('input', onInput);
+              resolve(inputEl.value.trim());
+            };
+            const onInput = () => {
+              clearTimeout(quietTimer);
+              quietTimer = setTimeout(finish, 400);
+            };
+            giveUp = setTimeout(finish, FLOW_PASTE_WAIT_MS);
+            inputEl.addEventListener('input', onInput);
+            if (inputEl.value.trim()) onInput();
+          });
+        }
+
+        const backupBlob = await stopBackupRecorder();
+        if (flowText) return flowText;
+        if (backupBlob && backupBlob.size >= 100) {
+          if (opts.onProcessing) opts.onProcessing();
+          try {
+            return (await apiTranscribe(backupBlob)) || '';
+          } catch (whisperErr) {
+            console.warn('Whisper fallback failed:', whisperErr);
+          }
+        }
+        return '';
       } catch (err) {
         console.warn('Flow listening failed:', err);
         return '';

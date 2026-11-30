@@ -4,7 +4,7 @@
  * Dynamic pages depend on user auth and are never pre-cached into the global shell.
  */
 
-const CACHE_NAME = 'supplier-saarthi-cache-v19';
+const CACHE_NAME = 'supplier-saarthi-cache-v20';
 const CORE_ASSETS = [
   '/static/css/style.css',
   '/static/app.js',
