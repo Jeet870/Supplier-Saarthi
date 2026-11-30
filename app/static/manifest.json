@@ -5,16 +5,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#2563eb",
+  "background_color": "#f4e9d3",
+  "theme_color": "#a34824",
   "orientation": "portrait-primary",
   "icons": [
-    {
-      "src": "/static/img/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
     {
       "src": "/static/img/icon-192.png",
       "sizes": "192x192",

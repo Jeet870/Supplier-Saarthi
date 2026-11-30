@@ -1078,7 +1078,7 @@
         <div class="issue-badge ${isPrimary ? 'issue-badge-primary' : 'issue-badge-secondary'} ${isCustom ? 'issue-badge-custom' : ''}">
           <span class="issue-type">${escapeHtml(iss.type)}</span>
           ${isPrimary ? '<span class="primary-tag">(Main)</span>' : ''}
-          ${isCustom ? '<span class="custom-tag">[AI-made]</span>' : ''}
+          ${isCustom ? '<span class="custom-tag">[Custom]</span>' : ''}
           ${iss.qty ? `<span class="issue-qty">• Qty: ${iss.qty}</span>` : ''}
           ${iss.detail ? `<span class="issue-detail">"${escapeHtml(iss.detail)}"</span>` : ''}
         </div>

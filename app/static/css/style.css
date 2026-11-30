@@ -163,17 +163,24 @@ body {
 }
 
 .brand-badge-icon {
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, #b5542b 0%, #873819 100%);
-  color: #fcf6e8;
+  width: 46px;
+  height: 46px;
+  background: #ffffff;
   border-radius: var(--radius-md);
-  border: 1.5px solid #6f2b11;
+  border: 1.5px solid var(--border-strong);
+  padding: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
-  box-shadow: 0 3px 8px rgba(111, 43, 17, 0.25);
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(74, 48, 28, 0.16);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-text-col {

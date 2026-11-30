@@ -85,9 +85,9 @@
       en: 'Auto-matched from speech',
       hi: 'आवाज़ से स्वतः मिलान',
     },
-    '-- Vyapari Chunein (Optional, AI pehchan leta hai) --': {
-      en: '-- Select Supplier (Optional, AI auto-detects) --',
-      hi: '-- व्यापारी चुनें (वैकल्पिक, एआई स्वतः पहचान लेगा) --',
+    '-- Vyapari Chunein (Optional, apne aap pehchan leta hai) --': {
+      en: '-- Select Supplier (Optional, auto-detects) --',
+      hi: '-- व्यापारी चुनें (वैकल्पिक, स्वतः पहचान लेगा) --',
     },
     '-- Vyapari Chunein --': { en: '-- Select Supplier --', hi: '-- व्यापारी चुनें --' },
     'Tap Karein aur Bolna Shuru Karein': {
@@ -139,7 +139,7 @@
       hi: 'सभी अनसुलझी डिलीवरी और व्यापारी के बकाया वादे',
     },
     'Bol Kar Sawal Poochhein': { en: 'Ask by Voice', hi: 'बोलकर सवाल पूछें' },
-    'AI Voice Query': { en: 'AI Voice Query', hi: 'एआई आवाज़ प्रश्न' },
+    'Voice Query': { en: 'Voice Query', hi: 'आवाज़ प्रश्न' },
     'Poochhein': { en: 'Ask', hi: 'पूछें' },
     'Jaise: Sharma ka kya pending hai?': {
       en: 'e.g., What is pending with Sharma?',
